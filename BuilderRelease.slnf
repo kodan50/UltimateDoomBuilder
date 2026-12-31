@@ -15,6 +15,7 @@
       "Source\\Plugins\\RejectExplorer\\RejectExplorer.csproj",
       "Source\\Plugins\\SoundPropagationMode\\SoundPropagation.csproj",
       "Source\\Plugins\\StairSectorBuilder\\StairSectorBuilder.csproj",
+      "Source\\Plugins\\ChunkGenerator\\ChunkGenerator.csproj",
       "Source\\Plugins\\TagExplorer\\TagExplorer.csproj",
       "Source\\Plugins\\TagRange\\TagRange.csproj",
       "Source\\Plugins\\UDBScript\\UDBScript.csproj",

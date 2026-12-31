@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VisplaneExplorer", "Source\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SoundPropagation", "Source\Plugins\SoundPropagationMode\SoundPropagation.csproj", "{F59B344C-DD50-4DB7-ADDD-56AAD66450AF}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChunkGenerator", "Source\Plugins\ChunkGenerator\ChunkGenerator.csproj", "{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StairSectorBuilder", "Source\Plugins\StairSectorBuilder\StairSectorBuilder.csproj", "{3F365121-906B-409D-BB1E-37E0A78056C2}"
 	ProjectSection(ProjectDependencies) = postProject
 		{818B3D10-F791-4C3F-9AF5-BB2D0079B63C} = {818B3D10-F791-4C3F-9AF5-BB2D0079B63C}
@@ -235,6 +237,22 @@ Global
 		{3F365121-906B-409D-BB1E-37E0A78056C2}.Release|x64.Build.0 = Release|x64
 		{3F365121-906B-409D-BB1E-37E0A78056C2}.Release|x86.ActiveCfg = Release|x86
 		{3F365121-906B-409D-BB1E-37E0A78056C2}.Release|x86.Build.0 = Release|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug + Profiler|x64.ActiveCfg = Debug + Profiler|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug + Profiler|x64.Build.0 = Debug + Profiler|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug + Profiler|x86.ActiveCfg = Debug + Profiler|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug + Profiler|x86.Build.0 = Debug + Profiler|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug|x64.ActiveCfg = Debug|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug|x64.Build.0 = Debug|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug|x86.ActiveCfg = Debug|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Debug|x86.Build.0 = Debug|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release + Profiler|x64.ActiveCfg = Release + Profiler|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release + Profiler|x64.Build.0 = Release + Profiler|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release + Profiler|x86.ActiveCfg = Release + Profiler|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release + Profiler|x86.Build.0 = Release + Profiler|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release|x64.ActiveCfg = Release|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release|x64.Build.0 = Release|x64
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release|x86.ActiveCfg = Release|x86
+		{8C1D9E57-4B62-4F0A-9E2D-6A73B51C0F48}.Release|x86.Build.0 = Release|x86
 		{B33F68D5-1335-400C-A1D7-7F5602A030EF}.Debug + Profiler|x64.ActiveCfg = Debug|x64
 		{B33F68D5-1335-400C-A1D7-7F5602A030EF}.Debug + Profiler|x64.Build.0 = Debug|x64
 		{B33F68D5-1335-400C-A1D7-7F5602A030EF}.Debug + Profiler|x86.ActiveCfg = Debug|x86
