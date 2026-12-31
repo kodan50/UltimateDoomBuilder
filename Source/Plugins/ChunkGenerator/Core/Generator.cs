@@ -1,0 +1,111 @@
+using System;
+
+namespace CodeImp.DoomBuilder.ChunkGenerator
+{
+	public static class Generator
+	{
+		private const int MaxCells = 30000;
+
+		/// <summary>Builds a chunk for the region. The same input and settings give the same result.</summary>
+		public static Plan Generate(RegionInput input, ChunkSettings settings)
+		{
+			if(input.Edges.Count < 3) throw new InvalidOperationException("The sector does not have a closed outline.");
+
+			Plan best = null;
+			for(int attempt = 0; attempt < 8; attempt++)
+			{
+				int seed = unchecked(settings.Seed + attempt * 7919);
+
+				// If new seeds alone do not help, ease off on whatever can get in the way
+				ChunkSettings eased = settings;
+				if(attempt >= 4)
+				{
+					eased = settings.Clone();
+					int keep = 7 - attempt; // 3, 2, 1, 0 quarters
+					eased.Density = settings.Density * keep / 4;
+					eased.HeightVariation = settings.HeightVariation * keep / 4;
+					if(attempt == 7) { eased.Liquid = 0; eased.Doors = false; eased.Detail = 2; }
+				}
+
+				Plan plan = Attempt(input, eased, seed);
+				plan.SeedUsed = seed;
+				if(plan.Connected) return plan;
+				if(best == null) best = plan;
+
+				// No seed can help when the sector itself is too narrow to walk through
+				if(attempt == 0 && !OutlineConnected(input)) break;
+			}
+
+			best.Warnings.Add(OutlineConnected(input) ?
+				"Some doorways or halls may not be reachable from each other. Try another seed or less rock." :
+				"The sector is too narrow in places to walk between all of its doorways and halls.");
+			return best;
+		}
+
+		/// <summary>True when the bare sector, with nothing generated in it, can be walked from end to end.</summary>
+		internal static bool OutlineConnected(RegionInput input)
+		{
+			Layout map = new Layout(input, 32, 0);
+			return new Mesher(map).Build(0, false, new Rng(1)).Plan.Connected;
+		}
+
+		private static Plan Attempt(RegionInput input, ChunkSettings settings, int seed)
+		{
+			Rng rng = new Rng(seed);
+			int cell = CellSize(input, settings);
+
+			int clearance = settings.Clearance;
+			string warning = null;
+			Layout map = new Layout(input, cell, clearance);
+
+			// In a small sector the doorway clearances can swallow everything
+			while(clearance > 48 && FreeCells(map) * cell * cell < 192 * 192)
+			{
+				clearance = Math.Max(48, clearance / 2);
+				map = new Layout(input, cell, clearance);
+				warning = "The sector is small, so less space was kept clear around its doorways.";
+			}
+
+			ChunkSettings set = settings.Clone();
+			set.Clearance = clearance;
+			Theme theme = Theme.Get(set.Theme, input);
+
+			double jitter = 0;
+			switch(set.Style)
+			{
+				case ChunkStyle.Cave: CaveStyle.Generate(map, set, theme, rng); jitter = 0.22; break;
+				case ChunkStyle.Terrain: TerrainStyle.Generate(map, set, theme, rng); jitter = 0.25; break;
+				default: RoomStyle.Generate(map, set, theme, rng); break;
+			}
+
+			MeshResult mesh = new Mesher(map).Build(jitter, set.Style != ChunkStyle.Rooms, rng);
+			new Populator(map, mesh, set, theme, new Rng(seed ^ 0x5F3759DF)).Populate();
+
+			if(warning != null) mesh.Plan.Warnings.Add(warning);
+			return mesh.Plan;
+		}
+
+		private static int CellSize(RegionInput input, ChunkSettings set)
+		{
+			int cell;
+			if(set.Style == ChunkStyle.Rooms) cell = set.Detail == 0 ? 64 : 32;
+			else cell = set.Detail == 0 ? 96 : (set.Detail == 1 ? 64 : 48);
+
+			double minx = double.MaxValue, miny = double.MaxValue, maxx = double.MinValue, maxy = double.MinValue;
+			foreach(RegionEdge e in input.Edges)
+			{
+				minx = Math.Min(minx, e.A.X); maxx = Math.Max(maxx, e.A.X);
+				miny = Math.Min(miny, e.A.Y); maxy = Math.Max(maxy, e.A.Y);
+			}
+			while((maxx - minx) * (maxy - miny) / ((double)cell * cell) > MaxCells) cell *= 2;
+			return cell;
+		}
+
+		private static int FreeCells(Layout map)
+		{
+			int count = 0;
+			for(int i = 0; i < map.Count; i++) if(map.Inside[i] && !map.Keep[i]) count++;
+			return count;
+		}
+	}
+}
