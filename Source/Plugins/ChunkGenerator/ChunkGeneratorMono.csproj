@@ -116,6 +116,11 @@
     <Compile Include="Core\TerrainStyle.cs" />
     <Compile Include="Core\Themes.cs" />
     <Compile Include="Core\Triangulator.cs" />
+    <Compile Include="Core\TextureClient.cs" />
+    <Compile Include="Core\TextureWad.cs" />
+    <Compile Include="TextureForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\Actions.cfg" />

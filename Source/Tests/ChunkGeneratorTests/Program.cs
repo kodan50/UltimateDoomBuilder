@@ -74,6 +74,46 @@ internal static class Program
 		Console.WriteLine("default terrain: ponds in {0}/20 maps, outcrops in {1}/20", ponds, outcrops);
 		if(ponds < 10 || outcrops < 10) Fail("terrain features", "ponds or outcrops almost never appear");
 
+		// Every theme in every style, with stock names, preferred names and custom textures
+		foreach(string theme in Theme.Names)
+			foreach(ChunkStyle style in new[] { ChunkStyle.Cave, ChunkStyle.Terrain, ChunkStyle.Rooms })
+				for(int seed = 1; seed <= 6; seed++)
+				{
+					ChunkSettings s = new ChunkSettings { Style = style, Theme = theme, Seed = seed, OpenSky = seed % 2 == 0 };
+					Plan stock = Generator.Generate(shapes["large"], s);
+					runs++;
+					if(stock.Sectors.Any(x => x.FloorTexture.Contains("|") || x.WallTexture != null && x.WallTexture.Contains("|"))) Fail(theme, "unresolved texture name");
+					s.TextureExists = n => true;
+					if(Generator.Generate(shapes["large"], s).Sectors.Any(x => x.FloorTexture.Contains("|"))) Fail(theme, "unresolved preferred name");
+					s.CustomTextures = new Dictionary<TextureSlot, string> { { TextureSlot.Wall, "CGWALL" }, { TextureSlot.Floor, "CGFLOOR" } };
+					Plan custom = Generator.Generate(shapes["large"], s);
+					if(!custom.Sectors.Any(x => x.FloorTexture == "CGFLOOR")) Fail(theme + " " + style, "custom floor unused");
+				}
+
+		// Groves must appear and leave room to walk between the trunks
+		int mosttrees = 0;
+		for(int seed = 1; seed <= 20; seed++)
+		{
+			Plan plan = Generator.Generate(shapes["large"], new ChunkSettings { Style = ChunkStyle.Terrain, Theme = "Alien jungle", Seed = seed });
+			List<PlanThing> trees = plan.Things.Where(t => t.Type == 43 || t.Type == 54 || t.Type == 47).ToList();
+			mosttrees = Math.Max(mosttrees, trees.Count);
+			for(int i = 0; i < trees.Count; i++)
+				for(int j = i + 1; j < trees.Count; j++)
+					if(Pt.Distance(trees[i].Position, trees[j].Position) < trees[i].Radius + trees[j].Radius + 39) Fail("groves", "trees too close");
+		}
+		runs++;
+		Console.WriteLine("alien jungle: up to {0} trees", mosttrees);
+		if(mosttrees < 12) Fail("groves", "hardly any trees");
+
+		// The texture WAD keeps earlier textures, and will not overwrite a WAD holding anything else
+		string wad = Path.Combine(args.Length > 0 ? args[0] : ".", "textures.wad");
+		File.Delete(wad);
+		TextureWad.Add(wad, new Dictionary<string, byte[]> { { "CGAAAAAA", new byte[] { 1, 2, 3 } } });
+		TextureWad.Add(wad, new Dictionary<string, byte[]> { { "CGBBBBBB", new byte[] { 4 } } });
+		Dictionary<string, byte[]> read = TextureWad.Read(wad);
+		runs++;
+		if(read.Count != 2 || read["CGAAAAAA"].Length != 3) Fail("texture wad", "textures lost");
+
 		int fuzzcount = args.Length > 2 ? int.Parse(args[2]) : 600;
 		for(int n = 0; n < fuzzcount; n++)
 		{

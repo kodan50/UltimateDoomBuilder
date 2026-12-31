@@ -114,6 +114,12 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			int count = (int)Math.Round(area / 180000.0 * set.Decorations / 40.0);
 			int type = rng.Pick(types);
 
+			if(theme.Groves && (outdoors || set.OpenSky))
+			{
+				Groves(types);
+				return;
+			}
+
 			for(int i = 0; i < count; i++)
 			{
 				Pt p;
@@ -129,6 +135,50 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 					if(FindSpot(14, 56, 160, out p, 48)) Add(2035, p, 10); // barrel
 				}
 			}
+		}
+
+		// Clumps of trees. Trunks are kept far enough from each other and from walls to walk between.
+		private void Groves(int[] types)
+		{
+			int groves = Math.Max(1, (int)Math.Round(area / 450000.0 * set.Decorations / 40.0));
+			for(int i = 0; i < groves; i++)
+			{
+				Pt center;
+				if(!FindSpot(16, 112, 192, out center, 0, 192)) continue;
+
+				int trees = rng.Range(4, 9), planted = 0;
+				for(int attempt = 0; attempt < 60 && planted < trees; attempt++)
+				{
+					double angle = rng.NextDouble() * Math.PI * 2, distance = rng.NextDouble() * 224;
+					Pt p = new Pt(Math.Round((center.X + Math.Cos(angle) * distance) / 8) * 8, Math.Round((center.Y + Math.Sin(angle) * distance) / 8) * 8);
+					int type = rng.Pick(types);
+					double radius = type == 54 ? 32 : 16;
+					if(!RoomToGrow(p, radius)) continue;
+					Add(type, p, radius);
+					planted++;
+				}
+			}
+		}
+
+		private bool RoomToGrow(Pt p, double radius)
+		{
+			const double Gap = 40; // a player is 32 wide
+			if(!Fits(p, radius, 160, 0) || NearStart(p, 160)) return false;
+
+			bool tall = false;
+			foreach(Face f in floor)
+				if(f.Contains(p)) { tall = mesh.Plan.Sectors[f.Sector].Ceiling - mesh.Plan.Sectors[f.Sector].Floor >= 112; break; }
+			if(!tall) return false;
+
+			foreach(PlanLine l in mesh.Plan.Lines)
+				if(l.SourceId < 0 && l.Back == Plan.NoSector && Pt.SegmentDistance(p, mesh.Plan.Vertices[l.V1], mesh.Plan.Vertices[l.V2]) < radius + Gap) return false;
+			foreach(RegionEdge e in map.Input.Edges)
+				if(Pt.SegmentDistance(p, e.A, e.B) < radius + Gap) return false;
+			foreach(PlanThing t in mesh.Plan.Things)
+				if(Pt.Distance(p, t.Position) < t.Radius + radius + Gap) return false;
+			foreach(Obstacle o in map.Input.Obstacles)
+				if(Pt.Distance(p, o.Position) < o.Radius + radius + Gap) return false;
+			return true;
 		}
 
 		private int Monsters()

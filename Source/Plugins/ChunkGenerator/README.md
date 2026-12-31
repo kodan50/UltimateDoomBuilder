@@ -33,7 +33,7 @@ Monsters are not placed within 448 units of a player start.
 | Option | Effect |
 |---|---|
 | Style | Cave, Terrain or Rooms |
-| Theme | Tech, Urban, Hell, or match the selected sector |
+| Theme | Tech, Urban, Hell, Alien jungle, Alien desert, Alien neon, or match the selected sector |
 | Detail | Size of the pieces |
 | Rock / Outcrops / Room count | How much is put in the space |
 | Height changes, Liquid | Variation in floor height, and pools or ponds |
@@ -43,6 +43,35 @@ Monsters are not placed within 448 units of a player start.
 | Monsters, Toughest, Items, Decorations | What gets placed |
 
 Monsters get skill flags, so easier skills have fewer of them.
+
+## Alien themes
+
+These follow the look of *Ancient Aliens* by skillsaw: jungle ruins with groves of trees and water,
+a desert temple, and neon tech. Only texture names are used. To get the intended textures and
+leafy trees, add a resource that has them under **File > Map Options**; otherwise stock Doom 2
+textures are used. The authors of *Ancient Aliens* ask that maps reuse its textures through the
+separate **aa-tex** pack, not the megawad itself.
+
+The themes retexture what is generated. The walls of your own sector keep their textures.
+
+## Custom textures
+
+**Custom textures...** generates options for walls, two floors and steps with a local image
+model. Pick a surface, describe the material, press **Generate 4 options** and click the one you
+want. Each is shown two by two so that seams would show, and floors appear in the map preview.
+
+It needs:
+
+* An image server with the Automatic1111 style `txt2img` interface. For seamless results it has
+  to be started with tiling on. With [GenerativeWorkbench](https://github.com/kodan50/GenerativeWorkbench)
+  and its Z-Image Turbo model installed, run
+  `start-texture-server.cmd "path\to\GenerativeWorkbench\ImageGen"` from this folder. The dialog
+  uses `http://127.0.0.1:8197` unless you change it.
+* A ZDoom-based game configuration, such as *GZDoom: Doom 2*, and a saved map.
+
+On **Generate**, the chosen textures are saved to `<map name>_textures.wad` next to your map and
+added to the map's resources. Keep that file with the map. Boom and vanilla formats are not
+supported for custom textures.
 
 ## Limitations
 

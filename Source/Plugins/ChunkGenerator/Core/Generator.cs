@@ -68,7 +68,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 			ChunkSettings set = settings.Clone();
 			set.Clearance = clearance;
-			Theme theme = Theme.Get(set.Theme, input);
+			Theme theme = Theme.Get(set, input);
 
 			double jitter = 0;
 			switch(set.Style)

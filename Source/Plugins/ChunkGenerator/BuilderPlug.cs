@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
+using CodeImp.DoomBuilder.Data;
 using System.Windows.Forms;
 using CodeImp.DoomBuilder.Actions;
 using CodeImp.DoomBuilder.Map;
@@ -86,10 +88,18 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				List<SectorRegion> regions = new List<SectorRegion>();
 				foreach(Sector s in selected) regions.Add(MapReader.Read(s));
 
-				using(GeneratorForm form = new GeneratorForm(regions, LoadSettings()))
+				ChunkSettings settings = LoadSettings();
+				settings.TextureExists = name => General.Map.Data.GetTextureExists(name) || General.Map.Data.GetFlatExists(name);
+				string url = General.Settings.ReadPluginSetting("textureserver", "http://127.0.0.1:8197");
+
+				using(GeneratorForm form = new GeneratorForm(regions, settings, url, TexturesUnavailable()))
 				{
-					if(form.ShowDialog((Form)General.Interface) != DialogResult.OK) return;
+					form.GamePalette = GamePalette();
+					DialogResult result = form.ShowDialog((Form)General.Interface);
+					General.Settings.WritePluginSetting("textureserver", form.ServerUrl);
+					if(result != DialogResult.OK) return;
 					SaveSettings(form.Settings);
+					if(!AddTextures(form.Textures.Values)) return;
 					Apply(regions, form.Plans);
 				}
 			}
@@ -97,6 +107,57 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			{
 				General.ShowWarningMessage(e.Message, MessageBoxButtons.OK);
 			}
+		}
+
+		// Custom textures are PNGs in a TX_ namespace, usable on floors only where textures and flats mix
+		private static string TexturesUnavailable()
+		{
+			if(!General.Map.Config.MixTexturesFlats)
+				return "Custom textures need a ZDoom-based game configuration (for example GZDoom: Doom 2). " +
+					"Change it under File > Map Options, then try again.";
+			if(string.IsNullOrEmpty(General.Map.FilePathName) || !File.Exists(General.Map.FilePathName))
+				return "Save the map first. Custom textures are stored in a WAD next to it.";
+			return null;
+		}
+
+		private static Color[] GamePalette()
+		{
+			Playpal playpal = General.Map.Data.Palette;
+			if(playpal == null) return null;
+			Color[] colors = new Color[256];
+			for(int i = 0; i < 256; i++) colors[i] = Color.FromArgb(playpal[i].r, playpal[i].g, playpal[i].b);
+			return colors;
+		}
+
+		// Writes the chosen textures next to the map and makes sure the editor has loaded them
+		private static bool AddTextures(ICollection<CustomTexture> textures)
+		{
+			if(textures.Count == 0) return true;
+
+			string map = General.Map.FilePathName;
+			string path = Path.Combine(Path.GetDirectoryName(map), Path.GetFileNameWithoutExtension(map) + "_textures.wad");
+			try
+			{
+				Dictionary<string, byte[]> added = new Dictionary<string, byte[]>();
+				foreach(CustomTexture t in textures) added[t.Name] = t.Png;
+				TextureWad.Add(path, added);
+			}
+			catch(Exception e)
+			{
+				General.ShowErrorMessage("Could not save the textures, so nothing was changed.\n\n" + e.Message, MessageBoxButtons.OK);
+				return false;
+			}
+
+			General.Map.Options.AddResource(new DataLocation(DataLocation.RESOURCE_WAD, path, false, false, false, null));
+			General.Actions.InvokeAction("builder_reloadresources");
+
+			foreach(CustomTexture t in textures)
+			{
+				if(General.Map.Data.GetTextureExists(t.Name)) continue;
+				General.ShowErrorMessage("The textures were saved to " + path + " but the editor could not load them, so the chunk was not added.", MessageBoxButtons.OK);
+				return false;
+			}
+			return true;
 		}
 
 		private void Apply(List<SectorRegion> regions, List<Plan> plans)

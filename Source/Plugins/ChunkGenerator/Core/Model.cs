@@ -49,6 +49,8 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 	public enum ChunkStyle { Cave, Terrain, Rooms }
 
+	public enum TextureSlot { Wall, Floor, SecondFloor, Trim }
+
 	public class ChunkSettings
 	{
 		public ChunkStyle Style = ChunkStyle.Cave;
@@ -65,6 +67,10 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public int Items = 40;           // percent
 		public int Decorations = 40;     // percent
 		public int Clearance = 128;      // kept free in front of doors and halls
+
+		// Textures that replace the theme's own, by slot
+		public Dictionary<TextureSlot, string> CustomTextures;
+		public System.Predicate<string> TextureExists; // null if unknown: stock names are used
 
 		public ChunkSettings Clone() { return (ChunkSettings)MemberwiseClone(); }
 	}
@@ -127,6 +133,12 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 		public double Area { get { return Math.Abs(Pt.Orient(A, B, C)) * 0.5; } }
 		public Pt Centroid { get { return new Pt((A.X + B.X + C.X) / 3, (A.Y + B.Y + C.Y) / 3); } }
+
+		public bool Contains(Pt p)
+		{
+			double a = Pt.Orient(A, B, p), b = Pt.Orient(B, C, p), c = Pt.Orient(C, A, p);
+			return (a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0);
+		}
 	}
 
 	/// <summary>Everything that will be added to the map. Sector 0 is the original sector.</summary>

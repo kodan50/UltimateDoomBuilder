@@ -525,7 +525,7 @@ namespace CodeImp.DoomBuilder.Map
 		}
 		
 		// This adds a resource location and returns the index where the item was added
-		internal int AddResource(DataLocation res)
+		public int AddResource(DataLocation res)
 		{
 			// Get a fully qualified path
 			res.location = Path.GetFullPath(res.location);

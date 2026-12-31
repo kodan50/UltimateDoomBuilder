@@ -22,12 +22,23 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private readonly Timer delay = new Timer();
 		private readonly TableLayoutPanel options = new TableLayoutPanel();
 
+		private readonly Button custom = new Button();
+		private readonly string texturesunavailable; // why custom textures cannot be used, or null
+
+		/// <summary>Textures chosen in this dialog, to be added to the map's resources on OK.</summary>
+		public Dictionary<TextureSlot, CustomTexture> Textures { get; private set; }
+		public string ServerUrl { get; private set; }
+		public Color[] GamePalette { get; set; }
+
 		/// <summary>One plan for each region, valid after the dialog returns OK.</summary>
 		public List<Plan> Plans { get; private set; }
 		public ChunkSettings Settings { get { return settings; } }
 
-		public GeneratorForm(List<SectorRegion> regions, ChunkSettings settings)
+		public GeneratorForm(List<SectorRegion> regions, ChunkSettings settings, string serverurl, string texturesunavailable)
 		{
+			this.texturesunavailable = texturesunavailable;
+			ServerUrl = serverurl;
+			Textures = new Dictionary<TextureSlot, CustomTexture>();
 			this.regions = regions;
 			this.settings = settings;
 
@@ -50,6 +61,10 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 			AddCombo("Style", style, new[] { "Cave", "Terrain", "Rooms" }, (int)settings.Style);
 			AddCombo("Theme", theme, Theme.Names, Math.Max(0, Array.IndexOf(Theme.Names, settings.Theme)));
+			custom.Text = "Custom textures...";
+			custom.AutoSize = true;
+			custom.Click += Custom_Click;
+			AddRow("Textures", custom);
 			AddCombo("Detail", detail, new[] { "Coarse", "Normal", "Fine" }, settings.Detail);
 
 			FlowLayoutPanel seedpanel = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
@@ -174,6 +189,26 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			densitylabel.Text = rooms ? "Room count" : (style.SelectedIndex == (int)ChunkStyle.Terrain ? "Outcrops" : "Rock");
 		}
 
+		private void Custom_Click(object sender, EventArgs e)
+		{
+			if(texturesunavailable != null)
+			{
+				MessageBox.Show(this, texturesunavailable, "Custom textures", MessageBoxButtons.OK, MessageBoxIcon.Information);
+				return;
+			}
+
+			using(TextureForm form = new TextureForm(Theme.Names[theme.SelectedIndex], ServerUrl, Textures, GamePalette))
+			{
+				DialogResult result = form.ShowDialog(this);
+				ServerUrl = form.ServerUrl;
+				if(result != DialogResult.OK) return;
+				Textures = form.Chosen;
+			}
+
+			custom.Text = Textures.Count == 0 ? "Custom textures..." : "Custom textures (" + Textures.Count + ")...";
+			Regenerate();
+		}
+
 		private void Changed()
 		{
 			delay.Stop();
@@ -196,6 +231,9 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			settings.MonsterTier = (int)tier.Value;
 			settings.Items = items.Value;
 			settings.Decorations = decorations.Value;
+
+			settings.CustomTextures = new Dictionary<TextureSlot, string>();
+			foreach(KeyValuePair<TextureSlot, CustomTexture> t in Textures) settings.CustomTextures[t.Key] = t.Value.Name;
 		}
 
 		private void Regenerate()
@@ -256,7 +294,9 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			}
 
 			Image old = preview.Image;
-			preview.Image = PreviewRenderer.Render(inputs, plans, preview.Width, preview.Height);
+			Dictionary<string, Image> pictures = new Dictionary<string, Image>();
+			foreach(CustomTexture t in Textures.Values) pictures[t.Name] = t.Picture;
+			preview.Image = PreviewRenderer.Render(inputs, plans, preview.Width, preview.Height, pictures);
 			if(old != null) old.Dispose();
 		}
 
