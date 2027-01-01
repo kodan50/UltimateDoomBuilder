@@ -94,6 +94,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private static Brush FloorBrush(SectorSpec s, int low, int high, IDictionary<string, Image> textures, Func<Pt, PointF> map, double scale)
 		{
 			Image picture;
+			if(s.Water) return new SolidBrush(Color.FromArgb(40, 90, Math.Max(90, Math.Min(230, 200 + (s.Floor - s.WaterSurface)))));
 			if(textures == null || s.IsDoor || !textures.TryGetValue(s.FloorTexture, out picture))
 				return new SolidBrush(SectorColor(s, low, high));
 
@@ -112,6 +113,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private static Color SectorColor(SectorSpec s, int low, int high)
 		{
 			if(s.IsDoor) return Color.FromArgb(180, 120, 40);
+			if(s.NoThings) return Color.FromArgb(Math.Min(230, 120 + (s.Floor - low) / 2), Math.Min(180, 85 + (s.Floor - low) / 3), 50);
 			int shade = 70 + (high > low ? (s.Floor - low) * 110 / (high - low) : 55);
 			shade = Math.Max(40, Math.Min(220, shade));
 			switch(s.FloorTexture)

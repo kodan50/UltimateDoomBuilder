@@ -18,7 +18,10 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private readonly NumericUpDown seed = new NumericUpDown(), clearance = new NumericUpDown(), tier = new NumericUpDown();
 		private readonly TrackBar density, height, liquid, monsters, items, decorations;
 		private readonly CheckBox sky = new CheckBox(), doors = new CheckBox();
-		private readonly Label densitylabel;
+		private readonly CheckBox retexture = new CheckBox(), ribs = new CheckBox(), border = new CheckBox(), ceilings = new CheckBox(), pillars = new CheckBox();
+		private readonly bool overhaul;
+		private readonly Dictionary<string, Image> tiles = new Dictionary<string, Image>();
+		private readonly Label densitylabel, heightlabel, liquidlabel;
 		private readonly Timer delay = new Timer();
 		private readonly TableLayoutPanel options = new TableLayoutPanel();
 
@@ -28,21 +31,24 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		/// <summary>Textures chosen in this dialog, to be added to the map's resources on OK.</summary>
 		public Dictionary<TextureSlot, CustomTexture> Textures { get; private set; }
 		public string ServerUrl { get; private set; }
+		public string ImageFolder { get; set; }
 		public Color[] GamePalette { get; set; }
+		public Func<CustomTexture, bool> AddToMap { get; set; }
 
 		/// <summary>One plan for each region, valid after the dialog returns OK.</summary>
 		public List<Plan> Plans { get; private set; }
 		public ChunkSettings Settings { get { return settings; } }
 
-		public GeneratorForm(List<SectorRegion> regions, ChunkSettings settings, string serverurl, string texturesunavailable)
+		public GeneratorForm(List<SectorRegion> regions, ChunkSettings settings, string serverurl, string texturesunavailable, bool overhaul)
 		{
+			this.overhaul = overhaul;
 			this.texturesunavailable = texturesunavailable;
 			ServerUrl = serverurl;
 			Textures = new Dictionary<TextureSlot, CustomTexture>();
 			this.regions = regions;
 			this.settings = settings;
 
-			Text = "Generate Chunk";
+			Text = overhaul ? "Overhaul Sectors" : "Generate Chunk";
 			AutoScaleMode = AutoScaleMode.Font;
 			ClientSize = new Size(940, 640);
 			MinimumSize = new Size(760, 640);
@@ -59,13 +65,13 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			options.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 			options.AutoScroll = true;
 
-			AddCombo("Style", style, new[] { "Cave", "Terrain", "Rooms" }, (int)settings.Style);
+			if(!overhaul) AddCombo("Style", style, new[] { "Cave", "Terrain", "Rooms", "Pool room", "Storage" }, (int)settings.Style);
 			AddCombo("Theme", theme, Theme.Names, Math.Max(0, Array.IndexOf(Theme.Names, settings.Theme)));
 			custom.Text = "Custom textures...";
 			custom.AutoSize = true;
 			custom.Click += Custom_Click;
 			AddRow("Textures", custom);
-			AddCombo("Detail", detail, new[] { "Coarse", "Normal", "Fine" }, settings.Detail);
+			if(!overhaul) AddCombo("Detail", detail, new[] { "Coarse", "Normal", "Fine" }, settings.Detail);
 
 			FlowLayoutPanel seedpanel = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
 			SetupNumber(seed, 0, 999999, settings.Seed);
@@ -76,12 +82,23 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			seedpanel.Controls.Add(reroll);
 			AddRow("Seed", seedpanel);
 
-			densitylabel = AddSlider("Rock", out density, settings.Density);
-			AddSlider("Height changes", out height, settings.HeightVariation);
-			AddSlider("Liquid", out liquid, settings.Liquid);
+			densitylabel = AddSlider(overhaul ? "Detail amount" : "Rock", out density, settings.Density);
+			heightlabel = AddSlider("Height changes", out height, settings.HeightVariation);
+			liquidlabel = AddSlider("Liquid", out liquid, settings.Liquid);
 
-			AddCheck(sky, "Open sky", settings.OpenSky);
-			AddCheck(doors, "Working doors", settings.Doors);
+			if(overhaul)
+			{
+				AddCheck(retexture, "Replace textures with the theme's", settings.Retexture);
+				AddCheck(ribs, "Ribs along walls", settings.Ribs);
+				AddCheck(border, "Floor borders", settings.Border);
+				AddCheck(ceilings, "Ceiling detail and lights", settings.CeilingDetail);
+				AddCheck(pillars, "Pillars in large spaces", settings.Pillars);
+			}
+			else
+			{
+				AddCheck(sky, "Open sky", settings.OpenSky);
+				AddCheck(doors, "Working doors", settings.Doors);
+			}
 
 			SetupNumber(clearance, 48, 512, settings.Clearance);
 			clearance.Increment = 16;
@@ -99,7 +116,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 			FlowLayoutPanel buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(4) };
 			Button cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
-			accept.Text = "Generate";
+			accept.Text = overhaul ? "Overhaul" : "Generate";
 			accept.Width = 90;
 			accept.Height = 28;
 			accept.Click += Accept_Click;
@@ -184,9 +201,16 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 		private void UpdateEnabled()
 		{
+			if(overhaul) return;
 			bool rooms = style.SelectedIndex == (int)ChunkStyle.Rooms;
+			bool pool = style.SelectedIndex == (int)ChunkStyle.Pool;
+			bool storage = style.SelectedIndex == (int)ChunkStyle.Storage;
 			doors.Enabled = rooms;
-			densitylabel.Text = rooms ? "Room count" : (style.SelectedIndex == (int)ChunkStyle.Terrain ? "Outcrops" : "Rock");
+			sky.Enabled = !storage; // crates stand in the room as it is
+			theme.Enabled = !pool; // a pool room has its own materials
+			densitylabel.Text = storage ? "Crate piles" : pool ? "Pillars" : (rooms ? "Room count" : (style.SelectedIndex == (int)ChunkStyle.Terrain ? "Outcrops" : "Rock"));
+			if(heightlabel != null) heightlabel.Text = storage ? "Stack height" : pool ? "Pool depth" : "Height changes";
+			if(liquidlabel != null) liquidlabel.Text = storage ? "Loose crates" : pool ? "Pool size" : "Liquid";
 		}
 
 		private void Custom_Click(object sender, EventArgs e)
@@ -197,10 +221,13 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				return;
 			}
 
-			using(TextureForm form = new TextureForm(Theme.Names[theme.SelectedIndex], ServerUrl, Textures, GamePalette))
+			bool pool = !overhaul && style.SelectedIndex == (int)ChunkStyle.Pool;
+			using(TextureWorkshop form = new TextureWorkshop(pool ? "Pool" : Theme.Names[theme.SelectedIndex], ServerUrl, Textures, GamePalette, AddToMap))
 			{
+				form.ImageFolder = ImageFolder;
 				DialogResult result = form.ShowDialog(this);
 				ServerUrl = form.ServerUrl;
+				ImageFolder = form.ImageFolder;
 				if(result != DialogResult.OK) return;
 				Textures = form.Chosen;
 			}
@@ -217,15 +244,26 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 		private void ReadControls()
 		{
-			settings.Style = (ChunkStyle)style.SelectedIndex;
+			if(overhaul)
+			{
+				settings.Retexture = retexture.Checked;
+				settings.Ribs = ribs.Checked;
+				settings.Border = border.Checked;
+				settings.CeilingDetail = ceilings.Checked;
+				settings.Pillars = pillars.Checked;
+			}
+			else
+			{
+				settings.Style = (ChunkStyle)style.SelectedIndex;
+				settings.Detail = detail.SelectedIndex;
+				settings.OpenSky = sky.Checked;
+				settings.Doors = doors.Checked;
+			}
 			settings.Theme = Theme.Names[theme.SelectedIndex];
-			settings.Detail = detail.SelectedIndex;
 			settings.Seed = (int)seed.Value;
 			settings.Density = density.Value;
 			settings.HeightVariation = height.Value;
 			settings.Liquid = liquid.Value;
-			settings.OpenSky = sky.Checked;
-			settings.Doors = doors.Checked;
 			settings.Clearance = (int)clearance.Value;
 			settings.Monsters = monsters.Value;
 			settings.MonsterTier = (int)tier.Value;
@@ -248,11 +286,14 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				List<Plan> plans = new List<Plan>();
 				int sectors = 0, lines = 0, things = 0;
 				List<string> warnings = new List<string>();
+				List<RegionInput> all = new List<RegionInput>();
+				foreach(SectorRegion r in regions) all.Add(r.Input);
+				TextureSwaps swaps = overhaul ? Overhaul.Swaps(all, settings) : null;
 				for(int i = 0; i < regions.Count; i++)
 				{
 					ChunkSettings s = settings.Clone();
 					s.Seed += i * 101; // so that two equal sectors do not come out the same
-					Plan plan = Generator.Generate(regions[i].Input, s);
+					Plan plan = overhaul ? Overhaul.Generate(regions[i].Input, s, swaps) : Generator.Generate(regions[i].Input, s);
 					plans.Add(plan);
 					sectors += plan.Sectors.Count - 1;
 					lines += plan.Lines.Count;
@@ -295,6 +336,12 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 			Image old = preview.Image;
 			Dictionary<string, Image> pictures = new Dictionary<string, Image>();
+			if(texturesunavailable == null)
+				foreach(string name in TileTextures.Names)
+				{
+					if(!tiles.ContainsKey(name)) tiles[name] = TileTextures.Draw(name);
+					pictures[name] = tiles[name];
+				}
 			foreach(CustomTexture t in Textures.Values) pictures[t.Name] = t.Picture;
 			preview.Image = PreviewRenderer.Render(inputs, plans, preview.Width, preview.Height, pictures);
 			if(old != null) old.Dispose();

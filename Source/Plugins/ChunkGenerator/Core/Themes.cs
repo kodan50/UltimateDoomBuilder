@@ -34,8 +34,11 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public int[] Nature;         // outdoor decorations
 
 		public bool Groves;          // trees grow in clumps
+		public bool NoBarrels;
+		public bool Altars;          // rooms may hold a stepped altar
+		public int[] Hanging;        // things that hang from indoor ceilings, not blocking
 
-		public static readonly string[] Names = { "Tech", "Urban", "Hell", "Alien jungle", "Alien desert", "Alien neon", "Match sector" };
+		public static readonly string[] Names = { "Tech", "Urban", "Hell", "Alien jungle", "Alien desert", "Alien neon", "Pool", "Match sector" };
 
 		/// <summary>The theme as it will be used: names resolved against what is loaded, custom textures swapped in.</summary>
 		public static Theme Get(ChunkSettings set, RegionInput input)
@@ -50,6 +53,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			if(name == "Alien jungle") return AlienJungle;
 			if(name == "Alien desert") return AlienDesert;
 			if(name == "Alien neon") return AlienNeon;
+			if(name == "Pool") return Pool;
 			if(name == "Match sector")
 			{
 				RoomLook own = new RoomLook(input.WallTexture, input.FloorTexture, input.CeilingTexture);
@@ -210,6 +214,35 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			Nature = new[] { 44, 55, 2028 }
 		};
 
+		// Tiled halls of water. The POOL textures are drawn by TileTextures; the names after the bar
+		// stand in where they cannot be added to the map.
+		public static readonly Theme Pool = new Theme
+		{
+			Name = "Pool",
+			Rooms = new[]
+			{
+				new RoomLook("POOLAQUA|COMPBLUE", "POOLAQUA|FLAT14", "POOLAQUA|FLAT14"),
+				new RoomLook("POOLWHIT|SHAWN2", "POOLWHIT|FLAT23", "POOLWHIT|FLAT23"),
+				new RoomLook("POOLMINT|GRAY5", "POOLMINT|FLAT1", "POOLWHIT|FLAT23")
+			},
+			// The basins of the pools
+			Caves = new[]
+			{
+				new RoomLook("POOLDEEP|COMPBLUE", "POOLDEEP|FLAT14", "POOLDEEP|FLAT14"),
+				new RoomLook("POOLAQUA|COMPBLUE", "POOLAQUA|FLAT14", "POOLAQUA|FLAT14"),
+				new RoomLook("POOLNAVY|COMPBLUE", "POOLNAVY|FLOOR1_1", "POOLNAVY|FLOOR1_1")
+			},
+			Grounds = new[] { new RoomLook("POOLWHIT|SHAWN2", "POOLAQUA|FLAT14", "F_SKY1") },
+			Liquids = new[] { new Liquid("FWATER1", 0) },
+			LightFlats = new[] { "POOLLITE|TLITE6_5" },
+			Steps = new[] { "POOLWHIT|STEP4" },
+			Doors = new[] { "BIGDOOR2", "BIGDOOR4" },
+			Crates = new[] { "CRATE1", "CRATOP2" },
+			Lamps = new[] { 2028 },
+			Nature = new[] { 2028 },
+			NoBarrels = true
+		};
+
 		public static readonly Theme Tech = new Theme
 		{
 			Name = "Tech",
@@ -276,36 +309,52 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			Nature = new[] { 54, 43 }
 		};
 
+		// Marble, flesh and wood after OBLIGE's hell themes, and the black stone, red rock and lava of
+		// Deus Vult and Speed of Doom. Where a name has two choices, the first only exists when one of
+		// those is loaded as a resource.
 		public static readonly Theme Hell = new Theme
 		{
 			Name = "Hell",
 			Rooms = new[]
 			{
+				new RoomLook("SP_HOT1", "RROCK01", "FLAT1"),
+				new RoomLook("GSTFONT1", "CEIL5_2", "RROCK01"),
+				new RoomLook("GOTHBRIC|ASHWALL2", "BLACKROK|FLOOR6_1", "CEIL5_2"),
+				new RoomLook("A12|ROCKRED1", "FLOOR1_6", "CEIL5_2"),
 				new RoomLook("MARBLE2", "FLOOR7_2", "FLOOR7_2"),
 				new RoomLook("GSTONE1", "FLAT5_3", "CEIL1_1"),
 				new RoomLook("SKINMET2", "FLOOR6_1", "FLAT5_2"),
 				new RoomLook("MARBGRAY", "DEM1_5", "FLAT1"),
-				new RoomLook("SP_HOT1", "FLAT5_6", "FLOOR6_1")
+				new RoomLook("WOOD1", "FLAT5_1", "CEIL1_1"),
+				new RoomLook("SKIN2", "SFLR6_1", "SFLR6_4")
 			},
 			Caves = new[]
 			{
+				new RoomLook("ROCKRED1", "RROCK01", "RROCK01"),
+				new RoomLook("ROCKRED1", "RROCK05", "CEIL5_2"),
+				new RoomLook("BLACKASH|ASHWALL2", "RROCK04", "RROCK04"),
 				new RoomLook("ASHWALL4", "FLOOR6_1", "FLOOR6_1"),
-				new RoomLook("SP_ROCK1", "FLAT5_7", "FLAT5_7"),
-				new RoomLook("ROCKRED1", "RROCK05", "RROCK05")
+				new RoomLook("SP_ROCK1", "FLAT5_7", "FLAT5_7")
 			},
 			Grounds = new[]
 			{
+				new RoomLook("ROCKRED1", "RROCK01", "F_SKY1"),
+				new RoomLook("ASHWALL4", "RROCK04", "F_SKY1"),
+				new RoomLook("ROCKRED1", "RROCK05", "F_SKY1"),
 				new RoomLook("ASHWALL4", "MFLR8_4", "F_SKY1"),
-				new RoomLook("SP_ROCK1", "FLAT5_7", "F_SKY1"),
-				new RoomLook("ROCKRED1", "FLOOR6_1", "F_SKY1")
+				new RoomLook("SP_ROCK1", "FLAT5_7", "F_SKY1")
 			},
-			Liquids = new[] { new Liquid("LAVA1", 16), new Liquid("BLOOD1", 0), new Liquid("RROCK05", 0) },
-			LightFlats = new[] { "FLAT5_3", "CEIL1_3", "TLITE6_6" },
-			Steps = new[] { "METAL", "SUPPORT3", "GSTONE1" },
+			Liquids = new[] { new Liquid("LAVA1", 16), new Liquid("LAVA1", 16), new Liquid("BLOOD1", 0) },
+			LightFlats = new[] { "FLOOR1_7", "TLITE6_6", "CEIL1_3" },
+			Steps = new[] { "A12|SP_HOT1", "METAL", "SUPPORT3", "GSTONE1" },
 			Doors = new[] { "BIGDOOR7", "BIGDOOR6" },
 			Crates = new[] { "SKSPINE1", "FLAT5_2", "SKINMET1", "FLAT5_2" },
-			Lamps = new[] { 44, 45, 46 },
-			Nature = new[] { 43, 47, 27 }
+			Lamps = new[] { 46, 57, 44, 45, 35, 41 },
+			Nature = new[] { 43, 43, 47, 27, 25, 26, 28, 42 },
+			Hanging = new[] { 59, 60, 61, 62, 63 },
+			Altars = true,
+			Groves = true,
+			NoBarrels = true
 		};
 	}
 

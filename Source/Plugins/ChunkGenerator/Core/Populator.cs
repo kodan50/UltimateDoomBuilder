@@ -26,7 +26,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			foreach(Face f in mesh.Faces)
 			{
 				SectorSpec s = mesh.Plan.Sectors[f.Sector];
-				if(s.IsDoor || s.Special != 0 || s.Ceiling - s.Floor < 56) continue;
+				if(s.IsDoor || s.Water || s.NoThings || s.Special != 0 || s.Ceiling - s.Floor < 56) continue;
 				area += f.Area;
 				floor.Add(f);
 				cumulative.Add(area);
@@ -36,7 +36,9 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public void Populate()
 		{
 			if(floor.Count == 0) return;
+			Centerpieces();
 			Decorate();
+			Hang();
 			int health = Monsters();
 			Items(health);
 		}
@@ -127,13 +129,50 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				if(FindSpot(20, 96, 96, out p, outdoors ? 0 : 40)) Add(type, p, 16);
 			}
 
-			if(theme.Name != "Hell" && !outdoors)
+			if(!theme.NoBarrels && !set.NoBarrels && !outdoors)
 			{
 				for(int i = 0; i < count / 2; i++)
 				{
 					Pt p;
 					if(FindSpot(14, 56, 160, out p, 48)) Add(2035, p, 10); // barrel
 				}
+			}
+		}
+
+		// Stands each altar's object in the middle of its top step
+		private void Centerpieces()
+		{
+			for(int s = 1; s < mesh.Plan.Sectors.Count; s++)
+			{
+				int type = mesh.Plan.Sectors[s].Centerpiece;
+				if(type == 0) continue;
+
+				double x = 0, y = 0, total = 0;
+				foreach(Face f in floor)
+				{
+					if(f.Sector != s) continue;
+					x += f.Centroid.X * f.Area; y += f.Centroid.Y * f.Area; total += f.Area;
+				}
+				if(total <= 0) continue;
+
+				Pt p = new Pt(Math.Round(x / total), Math.Round(y / total));
+				if(Fits(p, 16, 0, 0)) Add(type, p, 16);
+			}
+		}
+
+		// Things that hang from the ceiling, indoors only
+		private void Hang()
+		{
+			if(theme.Hanging == null || set.Decorations <= 0) return;
+			int count = (int)Math.Round(area / 520000.0 * set.Decorations / 40.0);
+			for(int i = 0; i < count; i++)
+			{
+				Pt p;
+				if(!FindSpot(20, 128, 128, out p, 64)) continue;
+				bool indoors = true;
+				foreach(Face f in floor)
+					if(f.Contains(p)) { indoors = mesh.Plan.Sectors[f.Sector].CeilingTexture != "F_SKY1"; break; }
+				if(indoors) Add(rng.Pick(theme.Hanging), p, 16);
 			}
 		}
 

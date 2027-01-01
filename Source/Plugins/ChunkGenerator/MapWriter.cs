@@ -52,13 +52,102 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public static List<Sector> Apply(SectorRegion region, Plan plan)
 		{
 			MapWriter writer = new MapWriter(region, plan);
+			writer.Retexture();
 			writer.CreateSectors();
 			writer.RememberExistingVertices();
 			writer.UpdateOutline();
 			writer.CreateLines();
 			writer.RemoveOrphans();
+			writer.FillWater();
 			writer.CreateThings();
 			return writer.NewSectors;
+		}
+
+		// Gives the sector and the walls seen from inside it their new textures. This comes before
+		// any line is split, so that the pieces inherit them.
+		private void Retexture()
+		{
+			if(plan.Swaps == null) return;
+
+			SectorSpec spec = plan.Sectors[0];
+			region.Sector.SetFloorTexture(spec.FloorTexture);
+			region.Sector.SetCeilTexture(spec.CeilingTexture);
+			region.Sector.Brightness = spec.Light;
+
+			Dictionary<string, string> walls = plan.Swaps.Walls;
+			foreach(Sidedef side in region.Sides)
+			{
+				// Switches, doors and scrollers keep their looks
+				if(side.Line.Action != 0 || side.Line.Tag != 0) continue;
+				side.SetTextureHigh(TextureSwaps.Apply(walls, side.HighTexture));
+				side.SetTextureMid(TextureSwaps.Apply(walls, side.MiddleTexture));
+				side.SetTextureLow(TextureSwaps.Apply(walls, side.LowTexture));
+			}
+		}
+
+		// Swimmable water is a 3D floor: a small sector outside the map describes the body of water,
+		// and the pools are tagged to it. One serves every pool with the same surface height.
+		private void FillWater()
+		{
+			if(!General.Map.UDMF) return;
+
+			Dictionary<int, List<Sector>> surfaces = new Dictionary<int, List<Sector>>();
+			for(int i = 1; i < plan.Sectors.Count; i++)
+			{
+				if(!plan.Sectors[i].Water) continue;
+				List<Sector> list;
+				if(!surfaces.TryGetValue(plan.Sectors[i].WaterSurface, out list)) surfaces[plan.Sectors[i].WaterSurface] = list = new List<Sector>();
+				list.Add(sectors[i]);
+			}
+
+			foreach(KeyValuePair<int, List<Sector>> water in surfaces)
+			{
+				int tag = map.GetNewTag();
+				foreach(Sector s in water.Value) s.Tag = tag;
+				ControlSector(water.Key, tag);
+			}
+		}
+
+		private void ControlSector(int surface, int tag)
+		{
+			// Beyond the right-hand edge of everything drawn so far
+			double right = double.MinValue, top = double.MinValue;
+			foreach(Vertex v in map.Vertices)
+			{
+				right = Math.Max(right, v.Position.x);
+				top = Math.Max(top, v.Position.y);
+			}
+			double x = Math.Ceiling(right / 64) * 64 + 256, y = Math.Floor(top / 64) * 64;
+
+			Sector control = map.CreateSector();
+			if(control == null) throw new InvalidOperationException("The map has no room for more sectors.");
+			control.FloorHeight = surface - 256;
+			control.CeilHeight = surface;
+			control.SetFloorTexture("FWATER1");
+			control.SetCeilTexture("FWATER1");
+			control.Brightness = 192;
+
+			// Clockwise, so that the sector is on the front of every line
+			Vertex[] corners =
+			{
+				map.CreateVertex(new Vector2D(x, y)), map.CreateVertex(new Vector2D(x, y + 64)),
+				map.CreateVertex(new Vector2D(x + 64, y + 64)), map.CreateVertex(new Vector2D(x + 64, y))
+			};
+			for(int i = 0; i < 4; i++)
+			{
+				Linedef line = map.CreateLinedef(corners[i], corners[(i + 1) % 4]);
+				Sidedef side = map.CreateSidedef(line, true, control);
+				side.SetTextureMid(plan.Sectors[0].WallTexture);
+				line.ApplySidedFlags();
+				if(i == 0)
+				{
+					line.Action = 160; // Sector_Set3dFloor
+					line.Args[0] = tag;
+					line.Args[1] = 2;   // swimmable
+					line.Args[3] = 160; // how opaque
+				}
+				line.UpdateCache();
+			}
 		}
 
 		private static long Key(Pt p)

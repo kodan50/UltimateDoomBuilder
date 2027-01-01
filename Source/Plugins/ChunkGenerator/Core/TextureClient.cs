@@ -35,11 +35,24 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				"{{\"prompt\":{0},\"steps\":{1},\"cfg_scale\":1.0,\"width\":{2},\"height\":{2},\"seed\":{3}}}",
 				Quote(prompt), steps, size, seed);
 			// The first picture can take minutes while the model loads
-			string json = Send("/sdapi/v1/txt2img", body, 600000);
+			return Picture(Send("/sdapi/v1/txt2img", body, 600000));
+		}
+
+		private static byte[] Picture(string json)
+		{
 			Match m = Regex.Match(json, "\"images\"\\s*:\\s*\\[\\s*\"");
 			int end = m.Success ? json.IndexOf('"', m.Index + m.Length) : -1;
 			if(end < 0) throw new InvalidDataException("The server answered without a picture.");
 			return Convert.FromBase64String(json.Substring(m.Index + m.Length, end - m.Index - m.Length).Replace("\\/", "/"));
+		}
+
+		/// <summary>Makes a variation of a picture. Strength runs from 0 (unchanged) to 1 (ignore the picture).</summary>
+		public byte[] Refine(byte[] picture, string prompt, double strength, int size, int steps, int seed)
+		{
+			string body = string.Format(CultureInfo.InvariantCulture,
+				"{{\"prompt\":{0},\"init_images\":[\"{1}\"],\"denoising_strength\":{2},\"steps\":{3},\"cfg_scale\":1.0,\"width\":{4},\"height\":{4},\"seed\":{5}}}",
+				Quote(prompt), Convert.ToBase64String(picture), strength, steps, size, seed);
+			return Picture(Send("/sdapi/v1/img2img", body, 600000));
 		}
 
 		private static string Quote(string text)

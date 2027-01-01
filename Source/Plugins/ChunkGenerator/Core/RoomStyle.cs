@@ -23,7 +23,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			public bool Vertical;
 		}
 
-		private enum Feature { Plain, Platform, Pool, Light, Pillars, Crates, Sunken }
+		private enum Feature { Plain, Platform, Pool, Light, Pillars, Crates, Sunken, Altar }
 
 		public static void Generate(Layout map, ChunkSettings set, Theme theme, Rng rng)
 		{
@@ -207,12 +207,17 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			if(!clear) return;
 
 			Feature[] choices = { Feature.Plain, Feature.Platform, Feature.Pool, Feature.Light, Feature.Pillars, Feature.Crates, Feature.Sunken };
-			Feature feature = rng.Pick(choices);
+			// Only themes with altars roll for them, so that other themes keep their layouts
+			Feature feature = theme.Altars && inner.W >= 4 && inner.H >= 4 && rng.Chance(25) ? Feature.Altar : rng.Pick(choices);
 			if(feature == Feature.Pool && set.Liquid == 0) feature = Feature.Light;
 
 			SectorSpec s = spec.Clone();
 			switch(feature)
 			{
+				case Feature.Altar:
+					Altar(map, set, theme, room, inner, spec, rng);
+					break;
+
 				case Feature.Platform:
 					s.Floor += 24;
 					s.Ceiling = Math.Max(s.Ceiling, s.Floor + 96);
@@ -272,6 +277,46 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 					break;
 				}
 			}
+		}
+
+		// A dais of two steps, in a shallow moat when there is liquid to fill it. Every rise is a
+		// step that can be walked up.
+		private static void Altar(Layout map, ChunkSettings set, Theme theme, Box room, Box inner, SectorSpec spec, Rng rng)
+		{
+			string trim = rng.Pick(theme.Steps);
+			bool moat = rng.Chance(set.Liquid * 2);
+			if(moat)
+			{
+				Box ring = new Box(inner.X1 - 1, inner.Y1 - 1, inner.X2 + 1, inner.Y2 + 1);
+				bool clear = true;
+				ForEach(map, ring, i => { if(map.Keep[i] || !map.Inside[i]) clear = false; });
+				if(clear)
+				{
+					Liquid liquid = rng.Pick(theme.Liquids);
+					SectorSpec pool = spec.Clone();
+					pool.Floor -= 16;
+					pool.FloorTexture = liquid.Flat;
+					pool.Special = liquid.Special;
+					pool.LowerTexture = trim;
+					Fill(map, ring, pool);
+				}
+				else moat = false;
+			}
+
+			SectorSpec low = spec.Clone();
+			low.Floor += moat ? 8 : 24;
+			low.Ceiling = Math.Max(low.Ceiling, low.Floor + 128);
+			low.LowerTexture = trim;
+			low.FloorTexture = rng.Pick(theme.Rooms).Floor;
+			Fill(map, inner, low);
+
+			SectorSpec top = low.Clone();
+			top.Floor += 24;
+			top.Ceiling = Math.Max(top.Ceiling, top.Floor + 128);
+			top.CeilingTexture = rng.Pick(theme.LightFlats);
+			top.Light = Math.Min(255, top.Light + 48);
+			top.Centerpiece = rng.Chance(50) ? 41 : 35; // evil eye or candelabra
+			Fill(map, new Box(inner.X1 + 1, inner.Y1 + 1, inner.X2 - 1, inner.Y2 - 1), top);
 		}
 
 		private static void Fill(Layout map, Box box, SectorSpec spec)

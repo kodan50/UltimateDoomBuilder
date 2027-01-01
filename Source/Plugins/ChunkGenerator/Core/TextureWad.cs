@@ -6,70 +6,120 @@ using System.Text;
 namespace CodeImp.DoomBuilder.ChunkGenerator
 {
 	/// <summary>
-	/// A WAD holding PNG textures between TX_START and TX_END, which ZDoom-based ports accept
-	/// as both wall textures and floors. Adding to an existing file keeps what it already holds.
+	/// Puts PNG textures between TX_START and TX_END, which ZDoom-based ports accept as both wall
+	/// textures and floors. They go inside the map's own WAD, so that they travel with it.
 	/// </summary>
 	public static class TextureWad
 	{
 		private const string Start = "TX_START", End = "TX_END";
 
-		public static Dictionary<string, byte[]> Read(string path)
+		private class Lump
 		{
-			Dictionary<string, byte[]> textures = new Dictionary<string, byte[]>();
+			public byte[] Name; // the eight bytes as stored
+			public byte[] Data;
+
+			public Lump(string name, byte[] data)
+			{
+				Name = new byte[8];
+				Encoding.ASCII.GetBytes(name, 0, Math.Min(8, name.Length), Name, 0);
+				Data = data;
+			}
+
+			public string Text { get { return Encoding.ASCII.GetString(Name).Split('\0')[0].ToUpperInvariant(); } }
+		}
+
+		private static List<Lump> Load(string path)
+		{
+			List<Lump> lumps = new List<Lump>();
 			using(BinaryReader r = new BinaryReader(File.OpenRead(path)))
 			{
+				// Official game WADs are never written to
 				if(Encoding.ASCII.GetString(r.ReadBytes(4)) != "PWAD") throw new InvalidDataException(path + " is not a PWAD.");
 				int count = r.ReadInt32(), directory = r.ReadInt32();
-				bool inside = false;
 				for(int i = 0; i < count; i++)
 				{
 					r.BaseStream.Position = directory + i * 16L;
 					int position = r.ReadInt32(), size = r.ReadInt32();
-					string name = Encoding.ASCII.GetString(r.ReadBytes(8)).TrimEnd('\0');
-
-					if(name == Start) inside = true;
-					else if(name == End) inside = false;
-					// Refuse to rewrite a file that holds anything else, as it would be lost
-					else if(!inside) throw new InvalidDataException(path + " holds more than textures, so it was left alone.");
-					else
+					Lump lump = new Lump("", null) { Name = r.ReadBytes(8) };
+					if(size > 0)
 					{
 						r.BaseStream.Position = position;
-						textures[name] = r.ReadBytes(size);
+						lump.Data = r.ReadBytes(size);
+						if(lump.Data.Length != size) throw new InvalidDataException(path + " is cut short.");
 					}
+					else lump.Data = new byte[0];
+					lumps.Add(lump);
 				}
+			}
+			return lumps;
+		}
+
+		/// <summary>The textures the WAD holds.</summary>
+		public static Dictionary<string, byte[]> Read(string path)
+		{
+			Dictionary<string, byte[]> textures = new Dictionary<string, byte[]>();
+			bool inside = false;
+			foreach(Lump l in Load(path))
+			{
+				if(l.Text == Start) inside = true;
+				else if(l.Text == End) inside = false;
+				else if(inside) textures[l.Text] = l.Data;
 			}
 			return textures;
 		}
 
-		public static void Add(string path, IDictionary<string, byte[]> added)
+		/// <summary>
+		/// Adds textures to a WAD, or replaces those of the same name. Every other lump is kept, in
+		/// order. The file as it was is left beside it with ".texturebackup" on the end.
+		/// </summary>
+		public static void Embed(string path, IDictionary<string, byte[]> added)
 		{
-			Dictionary<string, byte[]> textures = File.Exists(path) ? Read(path) : new Dictionary<string, byte[]>();
-			foreach(KeyValuePair<string, byte[]> t in added) textures[t.Key] = t.Value;
+			List<Lump> lumps = Load(path);
 
-			MemoryStream data = new MemoryStream(), directory = new MemoryStream();
-			BinaryWriter d = new BinaryWriter(data), dir = new BinaryWriter(directory);
-			Action<string, byte[]> lump = (name, bytes) =>
+			int start = lumps.FindIndex(l => l.Text == Start);
+			int end = start < 0 ? -1 : lumps.FindIndex(start, l => l.Text == End);
+			if(end < 0)
 			{
-				dir.Write((int)(12 + data.Length));
-				dir.Write(bytes.Length);
-				byte[] n = new byte[8];
-				Encoding.ASCII.GetBytes(name, 0, Math.Min(8, name.Length), n, 0);
-				dir.Write(n);
-				d.Write(bytes);
-			};
+				// After everything else, so that no map's lumps are split up
+				start = lumps.Count;
+				lumps.Add(new Lump(Start, new byte[0]));
+				lumps.Add(new Lump(End, new byte[0]));
+				end = start + 1;
+			}
 
-			lump(Start, new byte[0]);
-			foreach(KeyValuePair<string, byte[]> t in textures) lump(t.Key, t.Value);
-			lump(End, new byte[0]);
+			foreach(KeyValuePair<string, byte[]> t in added)
+			{
+				int at = lumps.FindIndex(start + 1, end - start - 1, l => l.Text == t.Key.ToUpperInvariant());
+				if(at >= 0) lumps[at].Data = t.Value;
+				else lumps.Insert(end++, new Lump(t.Key, t.Value));
+			}
 
-			using(BinaryWriter w = new BinaryWriter(File.Create(path)))
+			// Written beside the file first, so that a failure cannot leave half a map
+			string temporary = path + ".writing";
+			using(BinaryWriter w = new BinaryWriter(File.Create(temporary)))
 			{
 				w.Write(Encoding.ASCII.GetBytes("PWAD"));
-				w.Write(textures.Count + 2);
-				w.Write((int)(12 + data.Length));
-				w.Write(data.ToArray());
-				w.Write(directory.ToArray());
+				w.Write(lumps.Count);
+				w.Write(0); // directory position, filled in below
+
+				int[] positions = new int[lumps.Count];
+				for(int i = 0; i < lumps.Count; i++)
+				{
+					positions[i] = (int)w.BaseStream.Position;
+					w.Write(lumps[i].Data);
+				}
+
+				int directory = (int)w.BaseStream.Position;
+				for(int i = 0; i < lumps.Count; i++)
+				{
+					w.Write(positions[i]);
+					w.Write(lumps[i].Data.Length);
+					w.Write(lumps[i].Name);
+				}
+				w.BaseStream.Position = 8;
+				w.Write(directory);
 			}
+			File.Replace(temporary, path, path + ".texturebackup");
 		}
 
 		/// <summary>An eight character name that depends on the picture, so that two pictures never share one.</summary>
