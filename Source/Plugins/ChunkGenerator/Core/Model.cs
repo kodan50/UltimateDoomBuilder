@@ -45,9 +45,26 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public string FloorTexture = "FLOOR0_1";
 		public string CeilingTexture = "CEIL1_1";
 		public string WallTexture = "STARTAN2";
+
+		// Used when overhauling a sector that already has a design
+		public Dictionary<string, double> WallLengths = new Dictionary<string, double>(); // every wall, step and drop texture seen from inside
+		public bool RetextureOnly; // tagged, special or very low sectors get no new geometry
+		public bool KeepFloor;     // the floor texture means something, such as damage
+
+		/// <summary>A copy that describes the region as it will look with the new textures.</summary>
+		public RegionInput Retextured(TextureSwaps swaps)
+		{
+			RegionInput copy = (RegionInput)MemberwiseClone();
+			copy.WallTexture = TextureSwaps.Apply(swaps.Walls, WallTexture);
+			if(!KeepFloor) copy.FloorTexture = TextureSwaps.Apply(swaps.Floors, FloorTexture);
+			copy.CeilingTexture = TextureSwaps.Apply(swaps.Ceilings, CeilingTexture);
+			return copy;
+		}
 	}
 
-	public enum ChunkStyle { Cave, Terrain, Rooms }
+	public enum ChunkStyle { Cave, Terrain, Rooms, Pool, Storage }
+
+	public enum TextureSlot { Wall, Floor, SecondFloor, Trim }
 
 	public class ChunkSettings
 	{
@@ -66,6 +83,17 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public int Decorations = 40;     // percent
 		public int Clearance = 128;      // kept free in front of doors and halls
 
+		public bool SwimmableWater = true; // false where the map format has no 3D floors
+
+		// Overhaul only
+		public bool Retexture = true;
+		public bool Ribs = true, Border = true, CeilingDetail = true, Pillars = true;
+		public bool NoBarrels;
+
+		// Textures that replace the theme's own, by slot
+		public Dictionary<TextureSlot, string> CustomTextures;
+		public System.Predicate<string> TextureExists; // null if unknown: stock names are used
+
 		public ChunkSettings Clone() { return (ChunkSettings)MemberwiseClone(); }
 	}
 
@@ -77,6 +105,10 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public string LowerTexture;  // the step up onto this sector
 		public string UpperTexture;  // the drop of this sector's ceiling
 		public bool IsDoor;
+		public int Centerpiece;      // a thing to stand in the middle, or 0
+		public bool Water;           // filled with water up to WaterSurface
+		public int WaterSurface;
+		public bool NoThings;        // nothing is placed on top, such as a crate
 
 		public SectorSpec Clone() { return (SectorSpec)MemberwiseClone(); }
 
@@ -85,7 +117,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			get
 			{
 				return Floor + "," + Ceiling + "," + Light + "," + Special + "," + FloorTexture + "," + CeilingTexture + "," +
-					WallTexture + "," + LowerTexture + "," + UpperTexture + "," + IsDoor;
+					WallTexture + "," + LowerTexture + "," + UpperTexture + "," + IsDoor + "," + Centerpiece + "," + Water + "," + WaterSurface + "," + NoThings;
 			}
 		}
 	}
@@ -127,6 +159,12 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 		public double Area { get { return Math.Abs(Pt.Orient(A, B, C)) * 0.5; } }
 		public Pt Centroid { get { return new Pt((A.X + B.X + C.X) / 3, (A.Y + B.Y + C.Y) / 3); } }
+
+		public bool Contains(Pt p)
+		{
+			double a = Pt.Orient(A, B, p), b = Pt.Orient(B, C, p), c = Pt.Orient(C, A, p);
+			return (a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0);
+		}
 	}
 
 	/// <summary>Everything that will be added to the map. Sector 0 is the original sector.</summary>
@@ -142,5 +180,6 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public List<string> Warnings = new List<string>();
 		public bool Connected = true;
 		public int SeedUsed;
+		public TextureSwaps Swaps; // set when overhauling: sector 0 and its walls are retextured
 	}
 }

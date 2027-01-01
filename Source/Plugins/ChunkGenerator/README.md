@@ -15,6 +15,18 @@ you drew, instead of generating a whole map.
 
 In the preview, green lines are halls, orange lines are doors and blue lines are windows.
 
+## Overhauling rooms you already have
+
+Select the sectors in Sectors mode and choose **Edit > Overhaul Selected Sectors...**. The outline,
+heights, doorways and things stay. Textures are swapped for the theme's, the same way across all
+the selected sectors, and detail is added inside them: ribs along walls, raised floor borders or
+liquid channels, a raised ceiling with beams and light panels, and pillars in large spaces. Choose
+the theme **Match sector** to keep your textures and only add detail. One **Undo** reverts it.
+
+Sectors that are tagged, have a sector special or are under 56 units high only get new textures.
+Doors, switches and liquid textures are left alone, as are lines with actions. Borders and channels
+follow a 32 unit grid, so along slanted walls they come out stepped.
+
 ## How it treats what is already there
 
 | Line on the sector's edge | Treated as |
@@ -32,8 +44,8 @@ Monsters are not placed within 448 units of a player start.
 
 | Option | Effect |
 |---|---|
-| Style | Cave, Terrain or Rooms |
-| Theme | Tech, Urban, Hell, or match the selected sector |
+| Style | Cave, Terrain, Rooms, Pool room or Storage |
+| Theme | Tech, Urban, Hell, Alien jungle, Alien desert, Alien neon, Pool, or match the selected sector |
 | Detail | Size of the pieces |
 | Rock / Outcrops / Room count | How much is put in the space |
 | Height changes, Liquid | Variation in floor height, and pools or ponds |
@@ -43,6 +55,93 @@ Monsters are not placed within 448 units of a player start.
 | Monsters, Toughest, Items, Decorations | What gets placed |
 
 Monsters get skill flags, so easier skills have fewer of them.
+
+## Alien themes
+
+These follow the look of *Ancient Aliens* by skillsaw: jungle ruins with groves of trees and water,
+a desert temple, and neon tech. Only texture names are used. To get the intended textures and
+leafy trees, add a resource that has them under **File > Map Options**; otherwise stock Doom 2
+textures are used. The authors of *Ancient Aliens* ask that maps reuse its textures through the
+separate **aa-tex** pack, not the megawad itself.
+
+The themes retexture what is generated. The walls of your own sector keep their textures.
+
+## Storage
+
+The style **Storage** fills a sector with a warehouse, with the proportions of the crate halls in
+the first Doom games: jagged piles of crates on a 64 unit grid with narrow aisles, most reaching
+128 units, and loose boxes 16, 32 or 64 high. Your floor, ceiling and walls stay as they are. The
+**Crate piles**, **Stack height** and **Loose crates** sliders shape it. It looks best in a sector
+128 units high with its corners on the 64 unit grid.
+
+## Building beyond a line
+
+Select **one line** in Linedefs mode and choose **Edit > Generate Area Beyond Line...** to build
+new rooms out into empty space:
+
+* On a **one-sided wall**, a way through is cut (up to 128 wide), with a door if you like.
+* On a **door that leads nowhere**, or on the far wall of its door sector, the area is built
+  behind the door.
+
+Choose how wide and deep the area may be and how ragged its outline is, then the usual window
+opens for style, theme, how crowded it is, monsters and items. The new area stays on the far side
+of the line and at least 16 units from everything already on the map. The line must run straight
+north-south or east-west. Cancelling leaves the map as it was, and one **Undo** removes the lot.
+
+## Pool rooms
+
+Choose the style **Pool room** to turn a sector into a tiled hall of water, after the look of
+*PoolDooms* by RaZZoR. The whole sector is retiled: a walkway round the walls, rounded basins that
+step down 24 units at a time, pillars, and a raised ceiling with light openings (sky with **Open
+sky**). The **Pillars**, **Pool depth** and **Pool size** sliders shape it.
+
+The tile textures are drawn by the plugin itself, so they are original and need no image server.
+They are stored inside the map's WAD, which needs a ZDoom-based configuration and a saved
+map; otherwise stock textures stand in. In UDMF the water is a swimmable 3D floor, described by a
+small control sector that the plugin adds to the right of the map. Other formats get water
+textures on the pool floors.
+
+## Hell theme
+
+Marble, flesh and wood, and black stone, red rock and lava after *Deus Vult* and *Speed of Doom*.
+Rooms may hold a stepped altar, sometimes in a moat, with an evil eye or candelabra on top.
+Bodies hang from indoor ceilings, and open ground grows clumps of dead trees and the impaled.
+It works with stock Doom 2 textures; with either of those two loaded as a resource, a few of their
+textures are used too. The red sky seen in those maps is a map setting, not something the theme
+changes.
+
+## Custom textures
+
+**Edit > Texture Workshop...**, or **Custom textures...** in the generator, is one window for
+making and using your own textures:
+
+* Describe a material and press **Generate new textures** for up to 12 at a time.
+* Select one to see it large, two by two so that seams show. **Make variations** starts from it,
+  following the description and the close/far slider.
+* **Brightness** and **Color** make a recolored copy, with no image model needed.
+* **Import picture...**, **Export PNG...** and **Delete** manage the library. Everything generated
+  or imported is kept, in `%APPDATA%\ChunkGenerator\textures`.
+* **Add to map** stores the texture in the map, so that you can paint with it by hand.
+* From the generator, press **Walls**, **Floor**, **Second floor** or **Steps** to use the selected
+  texture for that surface, then **Use these**.
+
+Pictures come from whichever of these is found first, when you press **Generate 4 options**:
+
+1. A server already answering at the dialog's address, with the Automatic1111 style `txt2img` and
+   `img2img` interface.
+2. An installed [GenerativeWorkbench](https://github.com/kodan50/GenerativeWorkbench) with an image
+   model (`workbench install z-image-turbo`). The plugin asks it to start the model with tiling on.
+3. An `ImageGen` folder holding the image program and the Z-Image Turbo model. The usual places are
+   searched, and **Model folder...** sets another one.
+
+A server the plugin started is stopped when the editor closes; others are left alone. Without any
+of these, everything else still works with Doom textures. Custom textures also need a ZDoom-based
+game configuration, such as *GZDoom: Doom 2*, and a saved map.
+
+On **Generate**, the chosen textures are stored inside your map's WAD, so they travel with it.
+The file as it was is kept beside it as `<map>.wad.texturebackup`. Textures are stored at once,
+even if you then undo or close without saving. **Save As** and **Save** keep them; **Save Into**
+another WAD does not carry them over. Boom and vanilla formats are not supported for them.
 
 ## Limitations
 

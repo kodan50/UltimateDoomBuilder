@@ -111,6 +111,15 @@
     <Compile Include="Core\Geometry.cs" />
     <Compile Include="Core\Layout.cs" />
     <Compile Include="Core\Mesher.cs" />
+    <Compile Include="Core\Overhaul.cs" />
+    <Compile Include="Core\PoolStyle.cs" />
+    <Compile Include="Core\StorageStyle.cs" />
+    <Compile Include="Core\Expansion.cs" />
+    <Compile Include="ExpandBuilder.cs" />
+    <Compile Include="ExpandForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Core\TileTextures.cs" />
     <Compile Include="Core\Model.cs" />
     <Compile Include="Core\Populator.cs" />
     <Compile Include="Core\PreviewRenderer.cs" />
@@ -118,6 +127,13 @@
     <Compile Include="Core\TerrainStyle.cs" />
     <Compile Include="Core\Themes.cs" />
     <Compile Include="Core\Triangulator.cs" />
+    <Compile Include="Core\TextureClient.cs" />
+    <Compile Include="Core\TextureWad.cs" />
+    <Compile Include="Core\TextureLibrary.cs" />
+    <Compile Include="TextureWorkshop.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Core\TextureServer.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\Actions.cfg" />

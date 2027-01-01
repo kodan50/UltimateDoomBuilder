@@ -14,7 +14,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		}
 
 		/// <summary>Draws several regions and their plans in one picture. A null plan draws the outline only.</summary>
-		public static Bitmap Render(IList<RegionInput> inputs, IList<Plan> plans, int width, int height)
+		public static Bitmap Render(IList<RegionInput> inputs, IList<Plan> plans, int width, int height, IDictionary<string, Image> textures = null)
 		{
 			Bitmap image = new Bitmap(Math.Max(1, width), Math.Max(1, height));
 			using(Graphics g = Graphics.FromImage(image))
@@ -36,12 +36,12 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				Func<Pt, PointF> map = p => new PointF((float)(offx + (p.X - minx) * scale), (float)(height - offy - (p.Y - miny) * scale));
 
 				for(int i = 0; i < inputs.Count; i++)
-					Draw(g, inputs[i], plans[i], map, scale);
+					Draw(g, inputs[i], plans[i], map, scale, textures);
 			}
 			return image;
 		}
 
-		private static void Draw(Graphics g, RegionInput input, Plan plan, Func<Pt, PointF> map, double scale)
+		private static void Draw(Graphics g, RegionInput input, Plan plan, Func<Pt, PointF> map, double scale, IDictionary<string, Image> textures)
 		{
 			if(plan != null)
 			{
@@ -54,7 +54,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 				g.SmoothingMode = SmoothingMode.None;
 				List<Brush> brushes = new List<Brush>();
-				foreach(SectorSpec s in plan.Sectors) brushes.Add(new SolidBrush(SectorColor(s, low, high)));
+				foreach(SectorSpec s in plan.Sectors) brushes.Add(FloorBrush(s, low, high, textures, map, scale));
 				foreach(Face f in plan.Faces)
 					g.FillPolygon(brushes[f.Sector], new[] { map(f.A), map(f.B), map(f.C) });
 				foreach(Brush b in brushes) b.Dispose();
@@ -90,6 +90,21 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			}
 		}
 
+		// Floors with a supplied picture are drawn with it, one texel to a map unit
+		private static Brush FloorBrush(SectorSpec s, int low, int high, IDictionary<string, Image> textures, Func<Pt, PointF> map, double scale)
+		{
+			Image picture;
+			if(s.Water) return new SolidBrush(Color.FromArgb(40, 90, Math.Max(90, Math.Min(230, 200 + (s.Floor - s.WaterSurface)))));
+			if(textures == null || s.IsDoor || !textures.TryGetValue(s.FloorTexture, out picture))
+				return new SolidBrush(SectorColor(s, low, high));
+
+			TextureBrush brush = new TextureBrush(picture);
+			PointF origin = map(new Pt(0, 0));
+			brush.TranslateTransform(origin.X, origin.Y);
+			brush.ScaleTransform((float)scale, (float)scale);
+			return brush;
+		}
+
 		private static bool IsPickup(int type)
 		{
 			return type >= 2001 && type <= 2049 || type == 82;
@@ -98,6 +113,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private static Color SectorColor(SectorSpec s, int low, int high)
 		{
 			if(s.IsDoor) return Color.FromArgb(180, 120, 40);
+			if(s.NoThings) return Color.FromArgb(Math.Min(230, 120 + (s.Floor - low) / 2), Math.Min(180, 85 + (s.Floor - low) / 3), 50);
 			int shade = 70 + (high > low ? (s.Floor - low) * 110 / (high - low) : 55);
 			shade = Math.Max(40, Math.Min(220, shade));
 			switch(s.FloorTexture)

@@ -2407,6 +2407,21 @@ namespace CodeImp.DoomBuilder
 
 		}
 
+		/// <summary>
+		/// Lets a plugin add lumps of its own to the saved map file. The file is released while it is
+		/// written, and resources are reloaded afterwards so that the new lumps are picked up.
+		/// </summary>
+		public void ModifyMapFile(Action<string> modify)
+		{
+			if(string.IsNullOrEmpty(filepathname)) throw new InvalidOperationException("The map has not been saved yet.");
+
+			data.Suspend();
+			try { modify(filepathname); }
+			finally { data.Resume(); }
+
+			ReloadResources(true, false);
+		}
+
 		internal void ReloadResources(bool clearerrors, bool runprepostcommands) //mxd. clearerrors flag
 		{
 			// Keep old display info

@@ -10,7 +10,37 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public static Plan Generate(RegionInput input, ChunkSettings settings)
 		{
 			if(input.Edges.Count < 3) throw new InvalidOperationException("The sector does not have a closed outline.");
+			if(settings.Style == ChunkStyle.Pool) return Pool(input, settings);
+			return Build(input, settings);
+		}
 
+		// A pool room replaces the look of the whole sector, not just what is generated in it
+		private static Plan Pool(RegionInput input, ChunkSettings settings)
+		{
+			ChunkSettings set = settings.Clone();
+			set.Theme = "Pool";
+			set.NoBarrels = true;
+			Theme theme = Theme.Get(set, input);
+			RoomLook look = theme.Rooms[(set.Seed & 0x7FFFFFFF) % theme.Rooms.Length];
+
+			TextureSwaps swaps = new TextureSwaps();
+			foreach(string wall in input.WallLengths.Keys)
+				if(!Overhaul.KeepWall(wall)) swaps.Walls[wall] = look.Wall;
+
+			RegionInput tiled = (RegionInput)input.Retextured(swaps);
+			tiled.WallTexture = look.Wall;
+			tiled.FloorTexture = look.Floor;
+			tiled.CeilingTexture = input.CeilingTexture == "F_SKY1" ? "F_SKY1" : look.Ceiling;
+			tiled.Light = Math.Max(input.Light, 192);
+
+			Plan plan = Build(tiled, set);
+			plan.Swaps = swaps;
+			if(!set.SwimmableWater && set.Liquid > 0) plan.Warnings.Add("Swimmable water needs a UDMF map, so the pools have water textures on their floors.");
+			return plan;
+		}
+
+		private static Plan Build(RegionInput input, ChunkSettings settings)
+		{
 			Plan best = null;
 			for(int attempt = 0; attempt < 8; attempt++)
 			{
@@ -68,17 +98,19 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 			ChunkSettings set = settings.Clone();
 			set.Clearance = clearance;
-			Theme theme = Theme.Get(set.Theme, input);
+			Theme theme = Theme.Get(set, input);
 
 			double jitter = 0;
 			switch(set.Style)
 			{
 				case ChunkStyle.Cave: CaveStyle.Generate(map, set, theme, rng); jitter = 0.22; break;
 				case ChunkStyle.Terrain: TerrainStyle.Generate(map, set, theme, rng); jitter = 0.25; break;
+				case ChunkStyle.Pool: PoolStyle.Generate(map, set, theme, rng); break;
+				case ChunkStyle.Storage: StorageStyle.Generate(map, set, theme, rng); break;
 				default: RoomStyle.Generate(map, set, theme, rng); break;
 			}
 
-			MeshResult mesh = new Mesher(map).Build(jitter, set.Style != ChunkStyle.Rooms, rng);
+			MeshResult mesh = new Mesher(map).Build(jitter, set.Style == ChunkStyle.Cave || set.Style == ChunkStyle.Terrain, rng);
 			new Populator(map, mesh, set, theme, new Rng(seed ^ 0x5F3759DF)).Populate();
 
 			if(warning != null) mesh.Plan.Warnings.Add(warning);
@@ -88,7 +120,8 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private static int CellSize(RegionInput input, ChunkSettings set)
 		{
 			int cell;
-			if(set.Style == ChunkStyle.Rooms) cell = set.Detail == 0 ? 64 : 32;
+			if(set.Style == ChunkStyle.Pool || set.Style == ChunkStyle.Storage) cell = 32;
+			else if(set.Style == ChunkStyle.Rooms) cell = set.Detail == 0 ? 64 : 32;
 			else cell = set.Detail == 0 ? 96 : (set.Detail == 1 ? 64 : 48);
 
 			double minx = double.MaxValue, miny = double.MaxValue, maxx = double.MinValue, maxy = double.MinValue;

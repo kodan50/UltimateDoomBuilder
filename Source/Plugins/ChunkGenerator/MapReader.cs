@@ -16,7 +16,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 	internal static class MapReader
 	{
-		public static SectorRegion Read(Sector sector)
+		public static SectorRegion Read(Sector sector, bool overhaul = false)
 		{
 			SectorRegion region = new SectorRegion { Sector = sector };
 			RegionInput input = region.Input;
@@ -27,7 +27,10 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			input.FloorTexture = sector.FloorTexture;
 			input.CeilingTexture = sector.CeilTexture;
 
-			if(sector.CeilHeight - sector.FloorHeight < 56)
+			input.KeepFloor = sector.Effect != 0;
+			input.RetextureOnly = sector.Tag != 0 || sector.Effect != 0 || sector.CeilHeight - sector.FloorHeight < 56;
+
+			if(!overhaul && sector.CeilHeight - sector.FloorHeight < 56)
 				throw new InvalidOperationException("Sector " + sector.Index + " is less than 56 units high. Raise its ceiling first.");
 
 			Dictionary<string, double> walltextures = new Dictionary<string, double>();
@@ -51,6 +54,14 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 				input.Edges.Add(new RegionEdge(ToPt(a.Position), ToPt(b.Position), Classify(side), region.Sides.Count));
 				region.Sides.Add(side);
+
+				foreach(string seen in new[] { side.HighTexture, side.MiddleTexture, side.LowTexture })
+				{
+					if(seen == null || seen == "-") continue;
+					double total;
+					input.WallLengths.TryGetValue(seen, out total);
+					input.WallLengths[seen] = total + line.Length;
+				}
 
 				string texture = side.Other == null ? side.MiddleTexture : null;
 				if(texture != null && texture != "-")
