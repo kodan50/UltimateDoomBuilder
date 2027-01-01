@@ -15,6 +15,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private readonly Label status = new Label();
 		private readonly Button accept = new Button();
 		private readonly ComboBox style = new ComboBox(), theme = new ComboBox(), detail = new ComboBox();
+		private readonly ComboBox water = new ComboBox();
 		private readonly NumericUpDown seed = new NumericUpDown(), clearance = new NumericUpDown(), tier = new NumericUpDown();
 		private readonly TrackBar density, height, liquid, monsters, items, decorations;
 		private readonly CheckBox sky = new CheckBox(), doors = new CheckBox();
@@ -65,7 +66,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			options.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 			options.AutoScroll = true;
 
-			if(!overhaul) AddCombo("Style", style, new[] { "Cave", "Terrain", "Rooms", "Pool room", "Storage" }, (int)settings.Style);
+			if(!overhaul) AddCombo("Style", style, new[] { "Cave", "Terrain", "Rooms", "Pool room", "Storage", "Labyrinth" }, (int)settings.Style);
 			AddCombo("Theme", theme, Theme.Names, Math.Max(0, Array.IndexOf(Theme.Names, settings.Theme)));
 			custom.Text = "Custom textures...";
 			custom.AutoSize = true;
@@ -96,6 +97,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			}
 			else
 			{
+				AddCombo("Water", water, new[] { "Dry", "Wading", "Underwater" }, settings.Water);
 				AddCheck(sky, "Open sky", settings.OpenSky);
 				AddCheck(doors, "Working doors", settings.Doors);
 			}
@@ -205,12 +207,14 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			bool rooms = style.SelectedIndex == (int)ChunkStyle.Rooms;
 			bool pool = style.SelectedIndex == (int)ChunkStyle.Pool;
 			bool storage = style.SelectedIndex == (int)ChunkStyle.Storage;
+			bool maze = style.SelectedIndex == (int)ChunkStyle.Labyrinth;
+			water.Enabled = !pool;
 			doors.Enabled = rooms;
 			sky.Enabled = !storage; // crates stand in the room as it is
 			theme.Enabled = !pool; // a pool room has its own materials
-			densitylabel.Text = storage ? "Crate piles" : pool ? "Pillars" : (rooms ? "Room count" : (style.SelectedIndex == (int)ChunkStyle.Terrain ? "Outcrops" : "Rock"));
+			densitylabel.Text = maze ? "Dead ends" : storage ? "Crate piles" : pool ? "Pillars" : (rooms ? "Room count" : (style.SelectedIndex == (int)ChunkStyle.Terrain ? "Outcrops" : "Rock"));
 			if(heightlabel != null) heightlabel.Text = storage ? "Stack height" : pool ? "Pool depth" : "Height changes";
-			if(liquidlabel != null) liquidlabel.Text = storage ? "Loose crates" : pool ? "Pool size" : "Liquid";
+			if(liquidlabel != null) liquidlabel.Text = maze ? "Tall chambers" : storage ? "Loose crates" : pool ? "Pool size" : "Liquid";
 		}
 
 		private void Custom_Click(object sender, EventArgs e)
@@ -257,6 +261,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				settings.Style = (ChunkStyle)style.SelectedIndex;
 				settings.Detail = detail.SelectedIndex;
 				settings.OpenSky = sky.Checked;
+				settings.Water = Math.Max(0, water.SelectedIndex);
 				settings.Doors = doors.Checked;
 			}
 			settings.Theme = Theme.Names[theme.SelectedIndex];

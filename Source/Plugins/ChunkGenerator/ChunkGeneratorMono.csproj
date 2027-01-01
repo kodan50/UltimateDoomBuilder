@@ -112,6 +112,8 @@
     <Compile Include="Core\Overhaul.cs" />
     <Compile Include="Core\PoolStyle.cs" />
     <Compile Include="Core\StorageStyle.cs" />
+    <Compile Include="Core\LabyrinthStyle.cs" />
+    <Compile Include="Core\Flooding.cs" />
     <Compile Include="Core\Expansion.cs" />
     <Compile Include="ExpandBuilder.cs" />
     <Compile Include="ExpandForm.cs">

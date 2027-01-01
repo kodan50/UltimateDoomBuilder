@@ -56,6 +56,12 @@ Monsters are not placed within 448 units of a player start.
 
 Monsters get skill flags, so easier skills have fewer of them.
 
+## Rooms and doors
+
+In the Rooms style, bigger rooms tend to have higher ceilings and smaller ones lower, with some
+chance mixed in; **Height changes** sets how far they differ. A door is never taller than its
+picture: where the ceiling is higher, the doorway gets a frame, so the texture does not repeat.
+
 ## Alien themes
 
 These follow the look of *Ancient Aliens* by skillsaw: jungle ruins with groves of trees and water,
@@ -65,6 +71,17 @@ textures are used. The authors of *Ancient Aliens* ask that maps reuse its textu
 separate **aa-tex** pack, not the megawad itself.
 
 The themes retexture what is generated. The walls of your own sector keep their textures.
+
+## Labyrinth and water
+
+The style **Labyrinth** is a maze of 128 wide passages with 64 thick walls. **Dead ends** makes it
+more of a true maze when high and gives more ways round when low, and **Tall chambers** sets how
+many junctions rise 96 above the rest.
+
+**Water** floods any style except pool rooms. **Wading** is 32 deep. **Underwater** fills
+everything to just under the ceiling, tints it blue, leaves out doors and drops a few radiation
+suits, which stop you drowning in GZDoom. In a labyrinth the tall chambers hold air to breathe.
+Swimming needs a UDMF map, and jumping and looking up and down help in play.
 
 ## Storage
 

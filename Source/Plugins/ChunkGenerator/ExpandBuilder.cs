@@ -8,7 +8,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 	/// <summary>Draws the empty sector that an area beyond a line is then generated in.</summary>
 	internal class ExpandBuilder
 	{
-		private const int DoorDepth = 16;
+		private const int DoorDepth = 16; // also the depth of the frame on each side of a door
 
 		private readonly Linedef line;   // the line to build beyond; its back is empty
 		private readonly Sector room;    // the sector on its front
@@ -104,72 +104,115 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 					OneSided(corners[i], corners[(i + 1) % loop.Count], area, wall);
 			}
 
-			bool makedoor = adddoor && !existingdoor;
-			if(makedoor) AddDoor(opening, area, wall);
+			if(existingdoor) JoinDoor(opening, area, wall);
+			else if(adddoor) AddDoor(opening, area, wall, height);
 			else Join(opening, area, wall);
 
-			foreach(Sidedef side in area.Sidedefs) side.Line.UpdateCache();
+			foreach(Linedef l in map.Linedefs) l.UpdateCache();
 			return area;
 		}
 
-		// Makes the opening lead straight into the new area, through an existing door if there is one
+		// Makes the opening lead straight into the new area
 		private void Join(Linedef opening, Sector area, string wall)
 		{
 			Sidedef near = opening.Front;
-			Sidedef far = map.CreateSidedef(opening, false, area);
-			if(far == null) throw new InvalidOperationException("The map has no room for more sidedefs.");
-			opening.ApplySidedFlags();
+			Sidedef far = AddBack(opening, area);
 			near.SetTextureMid("-");
-
-			if(existingdoor)
-			{
-				// A door is used from the new side too: that needs the line facing this way
-				string face = DoorTexture();
-				opening.FlipVertices();
-				opening.FlipSidedefs();
-				opening.Front.SetTextureHigh(face);
-				MakeDoorLine(opening);
-			}
-			else
-			{
-				near.SetTextureHigh(wall);
-				far.SetTextureHigh(wall);
-			}
+			near.SetTextureHigh(wall);
+			far.SetTextureHigh(wall);
 		}
 
-		// A new door sector behind the opening, between the room and the new area
-		private void AddDoor(Linedef opening, Sector area, string wall)
+		// The opening is the far face of a door that is already there. A frame as high as the
+		// door's picture goes between it and the new area.
+		private void JoinDoor(Linedef opening, Sector area, string wall)
 		{
-			Vector2D start = opening.Start.Position, end = opening.End.Position;
-			Vector2D along = (end - start).GetNormal();
-			Vector2D away = new Vector2D(-along.y, along.x) * DoorDepth;
-
-			Sector door = NewSector(room.FloorHeight, room.FloorHeight, wall);
-			door.SetCeilTexture("FLAT23");
+			string face = DoorFace(opening);
+			Sector frame = NewFrame(face, area.CeilHeight, wall);
 
 			Vertex a = opening.Start, b = opening.End;
-			Vertex c = NewVertex(ToPt(start + away)), d = NewVertex(ToPt(end + away));
+			opening.Front.SetTextureMid("-");
+			AddBack(opening, frame);
+			Linedef into = Slice(ref a, ref b, area, frame, false);
+			into.Front.SetTextureHigh(wall);
 
-			// The neck's side walls are cut where the door ends, and the part in the door becomes its track
-			Track(a, c, area, door);
-			Track(b, d, area, door);
-
-			Sidedef near = opening.Front;
-			map.CreateSidedef(opening, false, door);
-			opening.ApplySidedFlags();
-			near.SetTextureMid("-");
-			near.SetTextureHigh(DoorTexture());
+			// A door is used from the new side too: that needs the line facing this way
+			opening.FlipVertices();
+			opening.FlipSidedefs();
+			opening.Front.SetTextureHigh(face);
 			MakeDoorLine(opening);
-
-			Linedef back = map.CreateLinedef(d, c); // faces the new area, which the door is used from
-			Sidedef outer = map.CreateSidedef(back, true, area);
-			map.CreateSidedef(back, false, door);
-			back.ApplySidedFlags();
-			outer.SetTextureHigh(DoorTexture());
-			MakeDoorLine(back);
 		}
 
-		private void Track(Vertex corner, Vertex inner, Sector area, Sector door)
+		// A frame, a door and another frame behind the opening, between the room and the new area
+		private void AddDoor(Linedef opening, Sector area, string wall, int height)
+		{
+			string face = DoorTexture(opening.Start.Position, opening.End.Position);
+			Sector nearframe = NewFrame(face, room.FloorHeight + height, wall);
+			Sector door = NewSector(room.FloorHeight, room.FloorHeight, wall);
+			door.SetCeilTexture("FLAT23");
+			Sector farframe = NewFrame(face, room.FloorHeight + height, wall);
+
+			Vertex a = opening.Start, b = opening.End;
+			Sidedef near = opening.Front;
+			AddBack(opening, nearframe);
+			near.SetTextureMid("-");
+			if(room.CeilHeight > nearframe.CeilHeight) near.SetTextureHigh(wall);
+
+			// Each slice comes off the new area, so the line before it then borders the next sector
+			Linedef first = Slice(ref a, ref b, area, nearframe, false);
+			Linedef second = Slice(ref a, ref b, area, door, true);
+			first.Front.SetSector(door);
+			Linedef last = Slice(ref a, ref b, area, farframe, false);
+			second.Front.SetSector(farframe);
+
+			first.FlipVertices();
+			first.FlipSidedefs();
+			first.Front.SetTextureHigh(face);
+			MakeDoorLine(first);
+			second.Front.SetTextureHigh(face);
+			MakeDoorLine(second);
+			last.Front.SetTextureHigh(wall);
+		}
+
+		private Sidedef AddBack(Linedef line, Sector sector)
+		{
+			Sidedef side = map.CreateSidedef(line, false, sector);
+			if(side == null) throw new InvalidOperationException("The map has no room for more sidedefs.");
+			line.ApplySidedFlags();
+			return side;
+		}
+
+		private Sector NewFrame(string face, int highest, string wall)
+		{
+			int limit = IsDoor(room) ? highest : Math.Min(highest, room.CeilHeight);
+			int top = Math.Min(room.FloorHeight + RoomStyle.DoorHeight(face), limit);
+			Sector frame = NewSector(room.FloorHeight, top, wall);
+			frame.SetCeilTexture("FLAT20");
+			return frame;
+		}
+
+		// Cuts the next strip of the way in off the new area and gives it to another sector.
+		// Returns the line between them, its front on the area; a and b move on to its ends.
+		private Linedef Slice(ref Vertex a, ref Vertex b, Sector area, Sector into, bool track)
+		{
+			Vector2D along = (b.Position - a.Position).GetNormal();
+			Vector2D away = new Vector2D(-along.y, along.x) * DoorDepth;
+			Vertex c = NewVertex(ToPt(a.Position + away)), d = NewVertex(ToPt(b.Position + away));
+
+			SideWall(a, c, area, into, track);
+			SideWall(b, d, area, into, track);
+
+			Linedef line = map.CreateLinedef(d, c);
+			if(line == null) throw new InvalidOperationException("The map has no room for more linedefs.");
+			map.CreateSidedef(line, true, area);
+			AddBack(line, into);
+			line.UpdateCache();
+			a = c;
+			b = d;
+			return line;
+		}
+
+		// The side walls of the way in are cut at the end of the strip
+		private void SideWall(Vertex corner, Vertex inner, Sector area, Sector into, bool track)
 		{
 			// The wall that starts or ends at this corner and passes through the new vertex
 			Linedef side = null;
@@ -186,10 +229,13 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			side.UpdateCache();
 			Linedef rest = side.Split(inner);
 			if(rest == null) throw new InvalidOperationException("Could not make the door.");
-			Linedef track = fromcorner ? side : rest;
-			track.Front.SetSector(door);
-			track.Front.SetTextureMid("DOORTRAK");
-			track.SetFlag(General.Map.Config.LowerUnpeggedFlag, true);
+			Linedef piece = fromcorner ? side : rest;
+			piece.Front.SetSector(into);
+			if(track)
+			{
+				piece.Front.SetTextureMid("DOORTRAK");
+				piece.SetFlag(General.Map.Config.LowerUnpeggedFlag, true);
+			}
 		}
 
 		private void OneSided(Vertex a, Vertex b, Sector s, string wall)
@@ -247,9 +293,23 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			return best;
 		}
 
-		private static string DoorTexture()
+		// A door picture as wide as the opening
+		private static string DoorTexture(Vector2D start, Vector2D end)
 		{
-			return General.Map.Data.GetTextureExists("BIGDOOR2") ? "BIGDOOR2" : "DOOR3";
+			bool wide = (end - start).GetLength() > 96;
+			return wide && General.Map.Data.GetTextureExists("BIGDOOR2") ? "BIGDOOR2" : "DOOR3";
+		}
+
+		// What the door that is there shows on its other face
+		private string DoorFace(Linedef opening)
+		{
+			foreach(Sidedef side in opening.Front.Sector.Sidedefs)
+			{
+				if(side.Other == null) continue;
+				string texture = side.Other.HighTexture;
+				if(texture != null && texture.Contains("DOOR")) return texture;
+			}
+			return DoorTexture(opening.Start.Position, opening.End.Position);
 		}
 
 		// Uses the door settings of the game configuration, like the Make Door action does

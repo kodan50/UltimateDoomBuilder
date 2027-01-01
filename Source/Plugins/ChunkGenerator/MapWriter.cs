@@ -54,6 +54,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			MapWriter writer = new MapWriter(region, plan);
 			writer.Retexture();
 			writer.CreateSectors();
+			writer.Tint();
 			writer.RememberExistingVertices();
 			writer.UpdateOutline();
 			writer.CreateLines();
@@ -85,6 +86,20 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			}
 		}
 
+		// Underwater light and fog colors, which only UDMF can hold
+		private void Tint()
+		{
+			if(!General.Map.UDMF) return;
+			for(int i = 0; i < plan.Sectors.Count; i++)
+			{
+				SectorSpec spec = plan.Sectors[i];
+				if(spec.Tint == 0) continue;
+				sectors[i].Fields.BeforeFieldsChange();
+				UniFields.SetInteger(sectors[i].Fields, "lightcolor", spec.Tint, 0xFFFFFF);
+				UniFields.SetInteger(sectors[i].Fields, "fadecolor", spec.Fade, 0);
+			}
+		}
+
 		// Swimmable water is a 3D floor: a small sector outside the map describes the body of water,
 		// and the pools are tagged to it. One serves every pool with the same surface height.
 		private void FillWater()
@@ -92,9 +107,10 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			if(!General.Map.UDMF) return;
 
 			Dictionary<int, List<Sector>> surfaces = new Dictionary<int, List<Sector>>();
-			for(int i = 1; i < plan.Sectors.Count; i++)
+			for(int i = 0; i < plan.Sectors.Count; i++)
 			{
-				if(!plan.Sectors[i].Water) continue;
+				// The original sector keeps any tag of its own, and so stays dry
+				if(!plan.Sectors[i].Water || (i == 0 && sectors[0].Tag != 0)) continue;
 				List<Sector> list;
 				if(!surfaces.TryGetValue(plan.Sectors[i].WaterSurface, out list)) surfaces[plan.Sectors[i].WaterSurface] = list = new List<Sector>();
 				list.Add(sectors[i]);

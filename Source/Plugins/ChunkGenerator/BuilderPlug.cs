@@ -383,6 +383,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			d.Liquid = General.Settings.ReadPluginSetting("liquid", d.Liquid);
 			d.Density = General.Settings.ReadPluginSetting("density", d.Density);
 			d.OpenSky = General.Settings.ReadPluginSetting("opensky", d.OpenSky);
+			d.Water = General.Settings.ReadPluginSetting("water", d.Water);
 			d.Doors = General.Settings.ReadPluginSetting("doors", d.Doors);
 			d.Monsters = General.Settings.ReadPluginSetting("monsters", d.Monsters);
 			d.MonsterTier = General.Settings.ReadPluginSetting("monstertier", d.MonsterTier);
@@ -393,6 +394,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			{
 				// Rooms that already exist usually have their monsters and items
 				d.Theme = General.Settings.ReadPluginSetting("overhaul.theme", d.Theme);
+				d.Water = 0;
 				d.Density = General.Settings.ReadPluginSetting("overhaul.amount", 60);
 				d.HeightVariation = General.Settings.ReadPluginSetting("overhaul.height", 50);
 				d.Liquid = General.Settings.ReadPluginSetting("overhaul.liquid", 30);
@@ -438,6 +440,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			General.Settings.WritePluginSetting("liquid", s.Liquid);
 			General.Settings.WritePluginSetting("density", s.Density);
 			General.Settings.WritePluginSetting("opensky", s.OpenSky);
+			General.Settings.WritePluginSetting("water", s.Water);
 			General.Settings.WritePluginSetting("doors", s.Doors);
 			General.Settings.WritePluginSetting("monsters", s.Monsters);
 			General.Settings.WritePluginSetting("monstertier", s.MonsterTier);

@@ -50,7 +50,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			List<SectorSpec> specs = new List<SectorSpec>();
 			foreach(Box room in rooms)
 			{
-				SectorSpec spec = RoomSpec(map, set, rng.Chance(60) ? main : rng.Pick(theme.Rooms), rng);
+				SectorSpec spec = RoomSpec(map, set, room, rng.Chance(60) ? main : rng.Pick(theme.Rooms), rng);
 				specs.Add(spec);
 				int label = map.Add(spec);
 				ForEach(map, room, i => map.Label[i] = map.Keep[i] ? Layout.Base : label);
@@ -107,12 +107,19 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 					action(y * map.W + x);
 		}
 
-		private static SectorSpec RoomSpec(Layout map, ChunkSettings set, RoomLook look, Rng rng)
+		private static SectorSpec RoomSpec(Layout map, ChunkSettings set, Box room, RoomLook look, Rng rng)
 		{
 			SectorSpec basespec = map.Palette[0];
 			int headroom = Math.Max(112, basespec.Ceiling - basespec.Floor);
 			int rise = set.HeightVariation >= 25 ? rng.Range(0, set.HeightVariation >= 60 ? 3 : 2) * 8 : 0;
-			int extra = rng.Range(-1, 4) * 16 * set.HeightVariation / 100;
+
+			// Big rooms tend to be tall and small ones low, but chance has a say, and now and then
+			// a room goes the other way. The height variation setting decides how far it all goes.
+			double size = Math.Sqrt(room.W * room.H) * map.Cell;
+			double bysize = Math.Max(-1.0, Math.Min(1.0, (size - 512) / 384));
+			if(rng.Chance(15)) bysize = -bysize;
+			double swing = 0.5 * bysize + 0.4 * (rng.Range(-4, 4) / 4.0);
+			int extra = (int)(Math.Max(headroom, 192) * swing * set.HeightVariation / 100);
 			int floor = basespec.Floor + rise;
 			return new SectorSpec
 			{
@@ -171,16 +178,18 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				map.Label[cut.Cells[at - 1]] == Layout.Solid && map.Label[cut.Cells[at + w]] == Layout.Solid &&
 				map.EdgeDist[cut.Cells[at - 1]] >= map.Cell && map.EdgeDist[cut.Cells[at + w]] >= map.Cell;
 
+			string door = null;
 			int label;
 			SectorSpec near = map.Palette[map.Label[cut.Cells[at] - across]];
 			if(set.Doors && clean && jambs && w == fullwidth && ceiling - floor >= 72 && rng.Chance(55))
 			{
+				door = rng.Pick(theme.Doors);
 				label = map.Add(new SectorSpec
 				{
 					Floor = floor, Ceiling = floor, Light = near.Light,
 					FloorTexture = "FLOOR4_8", CeilingTexture = "FLAT20",
 					WallTexture = "DOORTRAK", LowerTexture = near.WallTexture,
-					UpperTexture = rng.Pick(theme.Doors), IsDoor = true
+					UpperTexture = door, IsDoor = true
 				});
 			}
 			else
@@ -193,6 +202,34 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 			for(int k = at; k < at + w; k++)
 				if(!map.Keep[cut.Cells[k]]) map.Label[cut.Cells[k]] = label;
+
+			// A tall room gets a lintel in front of the door, so the door is only as high as its picture
+			if(door == null) return;
+			int top = Math.Min(ceiling, floor + DoorHeight(door));
+			foreach(int side in new[] { -across, across })
+			{
+				SectorSpec beside = map.Palette[map.Label[cut.Cells[at] + side]];
+				if(beside.Ceiling <= top) continue;
+				SectorSpec frame = beside.Clone();
+				frame.Floor = floor;
+				frame.Ceiling = top;
+				frame.CeilingTexture = "FLAT20";
+				int framed = map.Add(frame);
+				for(int k = at; k < at + w; k++) map.Label[cut.Cells[k] + side] = framed;
+			}
+		}
+
+		/// <summary>The height of a stock door texture.</summary>
+		internal static int DoorHeight(string texture)
+		{
+			switch(texture)
+			{
+				case "BIGDOOR1": return 96;
+				case "BIGDOOR6": return 112;
+				case "DOOR1":
+				case "DOOR3": return 72;
+				default: return 128;
+			}
 		}
 
 		private static void Decorate(Layout map, ChunkSettings set, Theme theme, Box room, SectorSpec spec, Rng rng)

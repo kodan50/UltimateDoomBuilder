@@ -98,6 +98,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 
 			ChunkSettings set = settings.Clone();
 			set.Clearance = clearance;
+			if(set.Water == Flooding.Underwater) set.Doors = false;
 			Theme theme = Theme.Get(set, input);
 
 			double jitter = 0;
@@ -107,12 +108,14 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 				case ChunkStyle.Terrain: TerrainStyle.Generate(map, set, theme, rng); jitter = 0.25; break;
 				case ChunkStyle.Pool: PoolStyle.Generate(map, set, theme, rng); break;
 				case ChunkStyle.Storage: StorageStyle.Generate(map, set, theme, rng); break;
+				case ChunkStyle.Labyrinth: LabyrinthStyle.Generate(map, set, theme, rng); break;
 				default: RoomStyle.Generate(map, set, theme, rng); break;
 			}
 
 			MeshResult mesh = new Mesher(map).Build(jitter, set.Style == ChunkStyle.Cave || set.Style == ChunkStyle.Terrain, rng);
 			new Populator(map, mesh, set, theme, new Rng(seed ^ 0x5F3759DF)).Populate();
 
+			if(set.Style != ChunkStyle.Pool) Flooding.Apply(mesh.Plan, input, set); // pool rooms have their own water
 			if(warning != null) mesh.Plan.Warnings.Add(warning);
 			return mesh.Plan;
 		}
@@ -120,7 +123,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		private static int CellSize(RegionInput input, ChunkSettings set)
 		{
 			int cell;
-			if(set.Style == ChunkStyle.Pool || set.Style == ChunkStyle.Storage) cell = 32;
+			if(set.Style == ChunkStyle.Pool || set.Style == ChunkStyle.Storage || set.Style == ChunkStyle.Labyrinth) cell = 32;
 			else if(set.Style == ChunkStyle.Rooms) cell = set.Detail == 0 ? 64 : 32;
 			else cell = set.Detail == 0 ? 96 : (set.Detail == 1 ? 64 : 48);
 
