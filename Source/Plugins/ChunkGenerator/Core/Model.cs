@@ -62,7 +62,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		}
 	}
 
-	public enum ChunkStyle { Cave, Terrain, Rooms, Pool, Storage }
+	public enum ChunkStyle { Cave, Terrain, Rooms, Pool, Storage, Labyrinth }
 
 	public enum TextureSlot { Wall, Floor, SecondFloor, Trim }
 
@@ -76,6 +76,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public int Liquid = 30;          // percent
 		public int Density = 50;         // how much rock / how many features, percent
 		public bool OpenSky = false;
+		public int Water;                // see Flooding: dry, wading or underwater
 		public bool Doors = true;        // rooms style: real doors in some doorways
 		public int Monsters = 40;        // percent
 		public int MonsterTier = 4;      // 1..9, Oblige's "level" of a monster
@@ -109,6 +110,8 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 		public bool Water;           // filled with water up to WaterSurface
 		public int WaterSurface;
 		public bool NoThings;        // nothing is placed on top, such as a crate
+		public bool AirPocket;       // tall enough to stand above the water
+		public int Tint, Fade;       // UDMF light and fog colors, 0 for none
 
 		public SectorSpec Clone() { return (SectorSpec)MemberwiseClone(); }
 
@@ -117,7 +120,7 @@ namespace CodeImp.DoomBuilder.ChunkGenerator
 			get
 			{
 				return Floor + "," + Ceiling + "," + Light + "," + Special + "," + FloorTexture + "," + CeilingTexture + "," +
-					WallTexture + "," + LowerTexture + "," + UpperTexture + "," + IsDoor + "," + Centerpiece + "," + Water + "," + WaterSurface + "," + NoThings;
+					WallTexture + "," + LowerTexture + "," + UpperTexture + "," + IsDoor + "," + Centerpiece + "," + Water + "," + WaterSurface + "," + NoThings + "," + AirPocket + "," + Tint + "," + Fade;
 			}
 		}
 	}

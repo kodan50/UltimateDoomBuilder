@@ -25,7 +25,7 @@ internal static class Program
 
 		foreach(KeyValuePair<string, RegionInput> shape in shapes)
 		{
-			foreach(ChunkStyle style in new[] { ChunkStyle.Cave, ChunkStyle.Terrain, ChunkStyle.Rooms, ChunkStyle.Pool, ChunkStyle.Storage })
+			foreach(ChunkStyle style in new[] { ChunkStyle.Cave, ChunkStyle.Terrain, ChunkStyle.Rooms, ChunkStyle.Pool, ChunkStyle.Storage, ChunkStyle.Labyrinth })
 			{
 				for(int seed = 1; seed <= seeds; seed++)
 				{
@@ -218,6 +218,37 @@ internal static class Program
 		Console.WriteLine("beyond a line: {0}/30 clear of the map, {1}/30 generated", clear, built);
 		if(clear != 30 || built < 28) Fail("beyond", "areas overlap or do not generate");
 
+		// A flooded labyrinth has water everywhere and chambers with air above it
+		int mazes = 0;
+		for(int seed = 1; seed <= 20; seed++)
+		{
+			RegionInput hall = shapes["large"];
+			Plan plan = Generator.Generate(hall, new ChunkSettings { Style = ChunkStyle.Labyrinth, Water = Flooding.Underwater, Liquid = 40, Seed = seed });
+			if(plan.Connected && plan.Sectors.Count > 20 && plan.Sectors.Any(x => x.AirPocket && x.Ceiling - x.WaterSurface >= 64) &&
+				plan.Sectors.Where(x => !x.IsDoor && x.Ceiling > x.Floor).All(x => x.Water && x.WaterSurface < x.Ceiling)) mazes++;
+		}
+		runs++;
+		Console.WriteLine("underwater labyrinth: sound in {0}/20", mazes);
+		if(mazes < 18) Fail("labyrinth", "no maze or no air");
+
+		// Doors are never taller than their picture, however tall the rooms are, and rooms differ
+		int doorlines = 0, toohigh = 0, varied = 0;
+		for(int seed = 1; seed <= 20; seed++)
+		{
+			Plan plan = Generator.Generate(shapes["large"], new ChunkSettings { Style = ChunkStyle.Rooms, HeightVariation = 100, Doors = true, Seed = seed });
+			foreach(PlanLine l in plan.Lines.Where(x => x.DoorUse))
+			{
+				SectorSpec door = plan.Sectors[l.Back];
+				doorlines++;
+				if(plan.Sectors[l.Front].Ceiling - door.Floor > RoomStyle.DoorHeight(door.UpperTexture)) toohigh++;
+			}
+			if(plan.Sectors.Where(x => !x.IsDoor).Select(x => x.Ceiling - x.Floor).Distinct().Count() >= 4) varied++;
+		}
+		runs++;
+		Console.WriteLine("doors: {0} faces, {1} taller than their picture; {2}/20 maps with varied rooms", doorlines, toohigh, varied);
+		if(doorlines < 20 || toohigh != 0) Fail("doors", "door picture would repeat");
+		if(varied < 15) Fail("rooms", "ceilings all alike");
+
 		// The texture library keeps textures between sessions, and recoloring makes a new one
 		string shelf = Path.Combine(args.Length > 0 ? args[0] : ".", "library");
 		if(Directory.Exists(shelf)) Directory.Delete(shelf, true);
@@ -288,7 +319,7 @@ internal static class Program
 			RegionInput input = Fuzz.Make(n);
 			ChunkSettings set = new ChunkSettings
 			{
-				Style = (ChunkStyle)(n / 3 % 5), Seed = n, Theme = Theme.Names[n % Theme.Names.Length], Detail = n % 3,
+				Style = (ChunkStyle)(n / 3 % 6), Water = n % 3, Seed = n, Theme = Theme.Names[n % Theme.Names.Length], Detail = n % 3,
 				HeightVariation = n * 37 % 101, Density = n * 53 % 101, Liquid = n * 71 % 101,
 				Monsters = n * 13 % 101, Items = n * 29 % 101, Decorations = n * 43 % 101,
 				MonsterTier = 1 + n % 9, OpenSky = n % 5 == 0, Doors = n % 2 == 0, Clearance = 48 + n % 10 * 32
